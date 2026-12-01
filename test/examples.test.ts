@@ -184,7 +184,9 @@ describe('evaluate, appraisal and indicated', () => {
     const { isError, body } = await call(client, 'evaluate', {
       circumstances: {
         self: { fact: SLOOP },
-        others: [{ known: 'in-sight', bearing_deg: 45, range_nm: 2, fact: FISHING_AGROUND }],
+        others: [
+          { detected: { visual: true }, bearing_deg: 45, range_nm: 2, fact: FISHING_AGROUND },
+        ],
       },
     });
     expect(isError).toBe(false);
@@ -192,6 +194,16 @@ describe('evaluate, appraisal and indicated', () => {
     expect(body.appraisal.others).toHaveLength(1);
     expect(body.appraisal.others[0].restedOn).toBe('asserted');
     expect(body.indicated).toHaveLength(1);
+  });
+  it("takes self's detections keyed by the other's id, the same as inline", async () => {
+    const { isError, body } = await call(client, 'evaluate', {
+      circumstances: {
+        self: { fact: SLOOP, detected: { fv: { radar: true } } },
+        others: [{ id: 'fv', bearing_deg: 45, range_nm: 2, fact: FISHING_AGROUND }],
+      },
+    });
+    expect(isError).toBe(false);
+    expect(body.appraisal.others).toHaveLength(1);
   });
   it('an other vessel needs to be known somehow: no neutral way', async () => {
     const res = await client.callTool({
