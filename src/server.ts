@@ -133,12 +133,10 @@ const detectedSet = z
       '`radar` without `visual` is Rule 19(d) radar alone; `sound` is heard.',
   });
 
-const detectedMap = z
-  .record(z.string(), detectedSet)
-  .meta({
-    id: 'DetectedMap',
-    description: "Her detections of the others, keyed by each one's `id`.",
-  });
+const detectedMap = z.record(z.string(), detectedSet).meta({
+  id: 'DetectedMap',
+  description: "Her detections of the others, keyed by each one's `id`.",
+});
 
 const vesselId = () =>
   z.string().optional().describe('Her name in the record, what the `detected` maps key her by.');
