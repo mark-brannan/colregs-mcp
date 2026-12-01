@@ -4,6 +4,12 @@ coverage
 package-lock.json
 CHANGELOG.md
 .release-please-manifest.json
+# release-please rewrites these on every release (extra-files in
+# release-please-config.json) with JSON.stringify, which expands every
+# array; keep their layout the release tool's, or each release PR fails here
+manifest.json
+server.json
+plugin/.claude-plugin/plugin.json
 # CI workflows are not reformatted by this tool
 .github
 .claude/
