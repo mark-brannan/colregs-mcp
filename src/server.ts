@@ -65,7 +65,7 @@ const CHECK_VERSIONS = (): void => {
  * Every field is optional; an absent fact never satisfies a predicate
  * (colregs "Predicate semantics"), so leaving one out can only remove
  * entries, never add them. */
-function factRecordSchema() {
+function buildFactRecordSchema() {
   const shape: Record<string, z.ZodTypeAny> = {};
   const withNote = (s: z.ZodTypeAny, cite?: string, note?: string) => {
     const parts = [cite ? `Cite ${cite}.` : '', note ?? ''].filter(Boolean);
@@ -101,6 +101,10 @@ function factRecordSchema() {
   return z.object(shape).strict();
 }
 
+// Schemas used more than once carry an `id`, so tools/list emits each once
+// under definitions and points at it, instead of inlining every copy.
+const factRecordSchema = buildFactRecordSchema().meta({ id: 'FactRecord' });
+
 // Input for `evaluate`: a Circumstances record as colregs-engine's unified
 // evaluate reads it (curia colregs-domain-model). kin/geo/act/hist/env key
 // sets are compile-time only in colregs-engine, unlike facts.json, so those
@@ -112,26 +116,27 @@ const namespacedRecord = (prefix: string, note: string) =>
     .describe(`Keys namespaced \`${prefix}:*\` per colregs-engine. ${note}`);
 
 // One vessel's detections of another: a set of means, each yes or no.
-const detectedSet = () =>
-  z
-    .object({
-      visual: z.boolean().optional(),
-      sound: z.boolean().optional(),
-      radar: z.boolean().optional(),
-      ais: z.boolean().optional(),
-      vhf: z.boolean().optional(),
-      assumed: z.boolean().optional(),
-    })
-    .strict()
-    .describe(
+const detectedSet = z
+  .object({
+    visual: z.boolean().optional(),
+    sound: z.boolean().optional(),
+    radar: z.boolean().optional(),
+    ais: z.boolean().optional(),
+    vhf: z.boolean().optional(),
+    assumed: z.boolean().optional(),
+  })
+  .strict()
+  .meta({
+    id: 'DetectedSet',
+    description:
       'How one vessel detects another, each means yes or no: `visual` is Rule 3(k) in sight; ' +
-        '`radar` without `visual` is Rule 19(d) radar alone; `sound` is heard.',
-    );
+      '`radar` without `visual` is Rule 19(d) radar alone; `sound` is heard.',
+  });
 
-const detectedMap = () =>
-  z
-    .record(z.string(), detectedSet())
-    .describe("Her detections of the others, keyed by each one's `id`.");
+const detectedMap = z.record(z.string(), detectedSet).meta({
+  id: 'DetectedMap',
+  description: "Her detections of the others, keyed by each one's `id`.",
+});
 
 const vesselId = () =>
   z.string().optional().describe('Her name in the record, what the `detected` maps key her by.');
@@ -140,7 +145,7 @@ function vesselSchema() {
   return z
     .object({
       id: vesselId(),
-      fact: z.lazy(() => factRecordSchema()).describe('What this vessel is and is doing.'),
+      fact: factRecordSchema.describe('What this vessel is and is doing.'),
       kin: namespacedRecord(
         'kin',
         'Absolute kinematic state (position, heading, speed, dynamics).',
@@ -151,7 +156,7 @@ function vesselSchema() {
       ),
       act: namespacedRecord('act', 'What she is doing or intending now, stated, never derived.'),
       hist: namespacedRecord('hist', 'What has already been true and latches.'),
-      detected: detectedMap().optional(),
+      detected: detectedMap.optional(),
     })
     .strict();
 }
@@ -161,7 +166,7 @@ function otherSchema() {
     .object({
       id: vesselId(),
       detected: z
-        .union([detectedSet(), detectedMap()])
+        .union([detectedSet, detectedMap])
         .optional()
         .describe(
           "Either one set, inline: self's detections of her. Or her own detections of the " +
@@ -169,10 +174,7 @@ function otherSchema() {
         ),
       bearing_deg: z.number().optional().describe("Her bearing relative to self's heading."),
       range_nm: z.number().optional().describe('Her range from self, nautical miles.'),
-      fact: z
-        .lazy(() => factRecordSchema())
-        .optional()
-        .describe('What she is, as asserted by the caller.'),
+      fact: factRecordSchema.optional().describe('What she is, as asserted by the caller.'),
       observed: z
         .object({
           lights: z.array(z.string()).optional(),

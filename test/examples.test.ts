@@ -349,10 +349,27 @@ describe('tool descriptions', () => {
     const ev = tools.find((t) => t.name === 'evaluate')!;
     expect(ev.description).toContain('has no equipment fact');
     expect(ev.description).toContain('every option is equally lawful');
-    type Obj = { properties: Record<string, Obj> };
+    type Obj = {
+      properties: Record<string, Obj>;
+      items: Obj;
+      allOf?: { $ref: string }[];
+      definitions: Record<string, Obj>;
+    };
     const schema = ev.inputSchema as unknown as Obj;
-    const props = schema.properties.circumstances.properties.self.properties.fact.properties;
+    const circ = schema.properties.circumstances.properties;
+    const selfRef = circ.self.properties.fact.allOf?.[0].$ref;
+    const otherRef = circ.others.items.properties.fact.allOf?.[0].$ref;
+    expect(selfRef).toBe('#/definitions/FactRecord');
+    expect(otherRef).toBe(selfRef);
+    const props = schema.definitions.FactRecord.properties;
     expect(Object.keys(props)).toContain('fact:length_m');
     expect(Object.keys(props)).not.toContain('fact:rule18_class');
+  });
+
+  it('emits the fact-record vocabulary once, not once per vessel', async () => {
+    const { tools } = await client.listTools();
+    const ev = tools.find((t) => t.name === 'evaluate')!;
+    const text = JSON.stringify(ev.inputSchema);
+    expect(text.split('"fact:length_m"').length - 1).toBe(1);
   });
 });
