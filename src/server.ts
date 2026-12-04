@@ -111,9 +111,35 @@ const namespacedRecord = (prefix: string, note: string) =>
     .optional()
     .describe(`Keys namespaced \`${prefix}:*\` per colregs-engine. ${note}`);
 
+// One vessel's detections of another: a set of means, each yes or no.
+const detectedSet = () =>
+  z
+    .object({
+      visual: z.boolean().optional(),
+      sound: z.boolean().optional(),
+      radar: z.boolean().optional(),
+      ais: z.boolean().optional(),
+      vhf: z.boolean().optional(),
+      assumed: z.boolean().optional(),
+    })
+    .strict()
+    .describe(
+      'How one vessel detects another, each means yes or no: `visual` is Rule 3(k) in sight; ' +
+        '`radar` without `visual` is Rule 19(d) radar alone; `sound` is heard.',
+    );
+
+const detectedMap = () =>
+  z
+    .record(z.string(), detectedSet())
+    .describe("Her detections of the others, keyed by each one's `id`.");
+
+const vesselId = () =>
+  z.string().optional().describe('Her name in the record, what the `detected` maps key her by.');
+
 function vesselSchema() {
   return z
     .object({
+      id: vesselId(),
       fact: z.lazy(() => factRecordSchema()).describe('What this vessel is and is doing.'),
       kin: namespacedRecord(
         'kin',
@@ -125,6 +151,7 @@ function vesselSchema() {
       ),
       act: namespacedRecord('act', 'What she is doing or intending now, stated, never derived.'),
       hist: namespacedRecord('hist', 'What has already been true and latches.'),
+      detected: detectedMap().optional(),
     })
     .strict();
 }
@@ -132,10 +159,13 @@ function vesselSchema() {
 function otherSchema() {
   return z
     .object({
-      known: z
-        .enum(['in-sight', 'radar-alone', 'heard'])
+      id: vesselId(),
+      detected: z
+        .union([detectedSet(), detectedMap()])
+        .optional()
         .describe(
-          'How self knows of her: Rule 11 in sight, Rule 19(d) by radar alone, Rule 19(e) heard.',
+          "Either one set, inline: self's detections of her. Or her own detections of the " +
+            "others, keyed by id. Each other must be detected by some means, here or in self's map.",
         ),
       bearing_deg: z.number().optional().describe("Her bearing relative to self's heading."),
       range_nm: z.number().optional().describe('Her range from self, nautical miles.'),
