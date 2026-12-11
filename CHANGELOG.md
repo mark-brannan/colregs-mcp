@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.0.8](https://github.com/mark-brannan/colregs-mcp/compare/v0.0.7...v0.0.8) (2026-12-11)
+
+
+### ⚠ BREAKING CHANGES
+
+* **deps:** evaluate no longer accepts `known` on an other vessel; say how self detects her with `detected`.
+
+### Fixed
+
+* **deps:** take colregs and colregs-engine from main ([#75](https://github.com/mark-brannan/colregs-mcp/issues/75)) ([5387ac0](https://github.com/mark-brannan/colregs-mcp/commit/5387ac045cbc399c0b4b4e2146a595e7f37ce523))
+* **deps:** take colregs and colregs-engine from main ([#78](https://github.com/mark-brannan/colregs-mcp/issues/78)) ([62797b8](https://github.com/mark-brannan/colregs-mcp/commit/62797b80c7083fcb490986beadc58df4a62bfcb9))
+
+
+### Changed
+
+* **evaluate:** emit the fact record and detection schemas once in tools/list ([#87](https://github.com/mark-brannan/colregs-mcp/issues/87)) ([ccbf67e](https://github.com/mark-brannan/colregs-mcp/commit/ccbf67ecf9aa507fd1ca9b20fc8d16e143af6fec))
+
 ## [0.0.7](https://github.com/mark-brannan/colregs-mcp/compare/v0.0.6...v0.0.7) (2026-11-03)
 
 
