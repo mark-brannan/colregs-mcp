@@ -13,8 +13,8 @@ name: Refresh upstream
 # push-to-main workflow to send; none does yet), a six-hourly schedule, or
 # by hand.
 #
-# The commit is made through the REST git-data API with the same token, so
-# GitHub signs it; the ruleset requires verified signatures.
+# The commit is made through the REST git-data API with the release-please
+# App token, so GitHub signs it; the ruleset requires verified signatures.
 #
 # The pull request is created with the release-please GitHub App's token, not
 # GITHUB_TOKEN: pull requests made with GITHUB_TOKEN do not start workflows,
@@ -65,14 +65,11 @@ jobs:
             echo "pins already at the tip of main"
             exit 0
           fi
-          # Make the commit through the API with the App token: GitHub signs
-          # commits an App creates this way (a local `git commit` is
-          # unsigned, and the ruleset requires verified signatures).
           base=$(git rev-parse HEAD)
           blob=$(gh api "repos/$GITHUB_REPOSITORY/git/blobs" \
             -F content=@package-lock.json -f encoding=utf-8 --jq .sha)
           tree=$(gh api "repos/$GITHUB_REPOSITORY/git/trees" \
-            -f base_tree="$base" \
+            -f base_tree="$(git rev-parse "$base^{tree}")" \
             -f "tree[][path]=package-lock.json" -f "tree[][mode]=100644" \
             -f "tree[][type]=blob" -f "tree[][sha]=$blob" --jq .sha)
           commit=$(gh api "repos/$GITHUB_REPOSITORY/git/commits" \
