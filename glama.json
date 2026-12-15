@@ -1,4 +1,5 @@
 {
   "$schema": "https://glama.ai/mcp/schemas/server.json",
+  "description": "Not for navigation. Pre-release: COLREGS Part C lights, night only, international text only.",
   "maintainers": ["mark-brannan"]
 }
