@@ -18,3 +18,6 @@ heading is the UTC stamp, so `agent_decisions.md#<stamp>` links one entry.
 
 ### 20261201t085307z
 - Stopped at $defs hoisting (16.8 KB vs ~15 KB aim); fact descriptions stay in the schema rather than a vocabulary resource Undo: follow-up PR ([#87](https://github.com/mark-brannan/colregs-mcp/pull/87))
+
+### 20261220t030904z
+- Bundle colregs and colregs-engine in the npm tarball instead of an npm-shrinkwrap.json Undo: drop bundleDependencies ([#98](https://github.com/mark-brannan/colregs-mcp/pull/98))
