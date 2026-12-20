@@ -50,6 +50,11 @@ interface FactField {
   note?: string;
   refines?: string;
 }
+/** One situation fact: kinematics, geometry, history, environment or act. */
+export interface SituationField extends FactField {
+  values?: string[];
+}
+type SituationClass = Record<string, SituationField>;
 
 export interface FactsData {
   axes: Record<string, FactAxis>;
@@ -57,6 +62,13 @@ export interface FactsData {
   numerics: Record<string, FactField>;
   booleans: Record<string, FactField>;
   enums: Record<string, FactField & { values: string[] }>;
+  situation: {
+    kinematics: SituationClass;
+    geometry: { directional: SituationClass; symmetric: SituationClass };
+    history: SituationClass;
+    environment: SituationClass;
+    acts: SituationClass;
+  };
 }
 
 interface ApplicabilityData {

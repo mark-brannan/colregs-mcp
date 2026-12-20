@@ -354,6 +354,115 @@ describe('evaluate, observed notes', () => {
   });
 });
 
+// The evaluate description states each of these limits in words. One that
+// fails here because the engine grew past it is a description to rewrite.
+describe('evaluate, the limits its description states', () => {
+  const couldBe = async (note: Record<string, unknown>) => {
+    const { isError, body } = await call(client, 'evaluate', {
+      circumstances: {
+        self: { fact: MOTOR, observed: [{ of: 'A', ...note }] },
+        others: [{ id: 'A' }],
+      },
+    });
+    expect(isError).toBe(false);
+    return body.indicated[0].couldBe.map((c: { fact: Record<string, string>; by: string[] }) => [
+      c.fact['fact:propulsion'],
+      c.fact['fact:position'],
+      c.by,
+    ]);
+  };
+
+  it('one all-round light, colour unsaid, matches the red over green of 25(c)', async () => {
+    expect(await couldBe({ means: 'visual', lights: ['light:all_round'] })).toEqual([
+      ['propulsion:sail', 'position:underway', ['rule:25c']],
+    ]);
+  });
+
+  it('refuses a colour on a light rather than dropping it', async () => {
+    const res = await client.callTool({
+      name: 'evaluate',
+      arguments: {
+        circumstances: {
+          self: {
+            fact: MOTOR,
+            observed: [
+              { means: 'visual', of: 'A', lights: [{ light: 'light:all_round', color: 'white' }] },
+            ],
+          },
+          others: [{ id: 'A' }],
+        },
+      },
+    });
+    expect(res.isError).toBe(true);
+  });
+
+  it('one prolonged and two short returns only the sailing vessel of 35(c)', async () => {
+    const signal = [
+      { element: 'sound:prolonged_blast' },
+      { element: 'sound:short_blast', count: 2 },
+    ];
+    expect(await couldBe({ means: 'sound', signal })).toEqual([
+      ['propulsion:sail', 'position:underway', ['rule:35c']],
+    ]);
+  });
+
+  it('an anchored vessel is never a candidate, even on her own bell', async () => {
+    expect(await couldBe({ means: 'sound', signal: [{ element: 'sound:bell_rapid' }] })).toEqual(
+      [],
+    );
+  });
+
+  it('both sidelights at once match nothing', async () => {
+    expect(
+      await couldBe({ means: 'visual', lights: ['light:masthead', 'light:sidelights'] }),
+    ).toEqual([]);
+  });
+
+  // Self under sail, dead astern of a power-driven vessel and closing.
+  const astern = async (
+    was: { self?: boolean; other?: boolean },
+    tcpa?: number,
+  ): Promise<string[]> => {
+    const hist = (b?: boolean) => (b === undefined ? {} : { hist: { 'hist:was_overtaking': b } });
+    const { isError, body } = await call(client, 'evaluate', {
+      circumstances: {
+        self: { fact: SLOOP, ...hist(was.self) },
+        others: [
+          {
+            fact: MOTOR,
+            detected: { visual: true },
+            bearing_deg: 0,
+            geo: {
+              'geo:rel_bearing_deg': 180,
+              'geo:risk_of_collision': true,
+              ...(tcpa === undefined ? {} : { 'geo:tcpa_s': tcpa }),
+            },
+            ...hist(was.other),
+          },
+        ],
+      },
+    });
+    expect(isError).toBe(false);
+    return body.appraisal.others[0].evaluation.roles.self.map(
+      (r: { role: string; by: string }) => `${r.role} ${r.by}`,
+    );
+  };
+
+  it('overtaking is read from geometry once tcpa and both histories are given', async () => {
+    expect(await astern({ self: false, other: false }, 600)).toEqual(['role:give-way rule:13a']);
+  });
+
+  it('overtaking is read from history alone', async () => {
+    expect(await astern({ self: true })).toEqual(['role:give-way rule:13a']);
+  });
+
+  it('no role without the history, the wrong one when tcpa or her history is missing', async () => {
+    expect(await astern({})).toEqual([]);
+    expect(await astern({ self: false, other: false })).toEqual(['role:stand-on rule:18a_iv']);
+    expect(await astern({ self: false }, 600)).toEqual(['role:stand-on rule:18a_iv']);
+  });
+});
+
 describe('rule_text', () => {
   it('returns verbatim paragraph text with its source', async () => {
     const { isError, body } = await call(client, 'rule_text', { cite: '25(b)' });
@@ -504,6 +613,32 @@ describe('tool descriptions', () => {
     const props = schema.definitions.FactRecord.properties;
     expect(Object.keys(props)).toContain('fact:length_m');
     expect(Object.keys(props)).not.toContain('fact:rule18_class');
+  });
+
+  it('names every situation key the engine reads, on the vessel that carries it', async () => {
+    const { tools } = await client.listTools();
+    const ev = tools.find((t) => t.name === 'evaluate')!;
+    type Node = { properties: Record<string, Node>; items: Node; allOf?: { $ref: string }[] };
+    const schema = ev.inputSchema as unknown as Node & { definitions: Record<string, Node> };
+    const keys = (n: Node): string[] => {
+      const ref = n.allOf?.[0].$ref.split('/').pop();
+      return Object.keys((ref ? schema.definitions[ref] : n).properties);
+    };
+    const { self, others, conditions } = schema.properties.circumstances.properties;
+    const { situation } = require('colregs/data/facts.json');
+    const named = (o: object) => Object.keys(o).filter((k) => k.includes(':'));
+    for (const v of [self.properties, others.items.properties]) {
+      expect(keys(v.hist)).toEqual(named(situation.history));
+      expect(keys(v.kin)).toEqual(named(situation.kinematics));
+      expect(keys(v.act)).toEqual(named(situation.acts));
+    }
+    expect(keys(self.properties.geo)).toEqual(named(situation.geometry.directional));
+    expect(keys(others.items.properties.geo)).toEqual(
+      [...named(situation.geometry.directional), ...named(situation.geometry.symmetric)].filter(
+        (k) => k !== 'geo:in_sight' && k !== 'geo:range_m',
+      ),
+    );
+    expect(keys(conditions)).toEqual(named(situation.environment));
   });
 
   it('emits the fact-record vocabulary once, not once per vessel', async () => {
