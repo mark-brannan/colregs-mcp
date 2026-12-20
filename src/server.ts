@@ -429,7 +429,8 @@ export function createServer(): McpServer {
         CANDIDATES +
         ' ' +
         LIGHTS_BY_ID +
-        ' decides, here and in appraisal, lists paths into the circumstances to what would settle it, such as ' +
+        ' decides, here and in appraisal, lists paths into the circumstances to what would ' +
+        'settle it, such as ' +
         'others[0].fact.fact:propulsion or self.observed[1].of. inSight is false also when ' +
         'nothing was said of detection. ' +
         OVERTAKING +
