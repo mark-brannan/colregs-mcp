@@ -25,8 +25,8 @@ export const VERSION: string = (require_('../package.json') as { version: string
 export const NOT_FOR_NAVIGATION =
   'Not for navigation. ' +
   'Coverage: COLREGS Part C lights only, international (high seas) text only, ' +
-  'lights at night only (no day shapes, sound signals only as heard from another vessel, ' +
-  'no Part B steering rules), ' +
+  'lights at night only (no day shapes; sound signals only as the Rule 35 entries that bind ' +
+  'self and as heard from another vessel; no Part B steering rules), ' +
   'evaluated against pre-release colregs data (0.x), whose content is still being ' +
   'checked. Every entry id and paragraph cite in a response is verbatim from the ' +
   'colregs data package; nothing is paraphrased. This tool surface is a 0.0.x ' +
@@ -160,7 +160,8 @@ const vesselId = () =>
 const ids = (record: Record<string, unknown>) => Object.keys(record) as [string, ...string[]];
 
 // One note: a thing one vessel saw, heard or held. The vocabularies come from
-// the data; which keys go with which means is the engine's to check.
+// the data; which keys go with which means is the engine's to check. The arc
+// and the signal elements are loose because the engine accepts extra keys there.
 const observedNote = z
   .object({
     means: z.enum(['visual', 'sound', 'radar', 'ais', 'vhf']),
@@ -175,7 +176,7 @@ const observedNote = z
         'True when `of` is only a guess: the note is then read both as hers and as not hers.',
       ),
     bearing_rel_deg: z
-      .union([z.number(), z.object({ from_deg: z.number(), to_deg: z.number() }).strict()])
+      .union([z.number(), z.looseObject({ from_deg: z.number(), to_deg: z.number() })])
       .optional()
       .describe(
         "Clockwise from the observer's own bow: a number, or an arc when only roughly known " +
@@ -190,7 +191,7 @@ const observedNote = z
           'show the observer and that is missing here counts against a candidate.',
       ),
     signal: z
-      .array(z.object({ element: z.enum(ids(sounds.elements)), count: z.number().optional() }).strict())
+      .array(z.looseObject({ element: z.enum(ids(sounds.elements)), count: z.number().optional() }))
       .optional()
       .describe('`sound` only: the signal heard, its elements in order. `count` defaults to 1.'),
   })

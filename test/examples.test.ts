@@ -224,6 +224,23 @@ describe('evaluate, appraisal and indicated', () => {
   });
 });
 
+describe('evaluate, signals in restricted visibility', () => {
+  it("names self's Rule 35 sound signal in applied, with its text, and not as a light", async () => {
+    const { isError, body } = await call(client, 'evaluate', {
+      circumstances: { self: { fact: { ...SLOOP, 'fact:visibility': 'visibility:restricted' } } },
+    });
+    expect(isError).toBe(false);
+    expect(body.signals.applied).toContainEqual({
+      id: 'rule:35c',
+      cite: '35(c)',
+      modality: 'modality:shall',
+    });
+    expect(body.signals.cited_paragraphs['35(c)']).toEqual(expect.any(String));
+    for (const o of body.signals.lawful_displays.options)
+      for (const l of o.lights) expect(l.prescribed_by.id).not.toMatch(/^rule:35/);
+  });
+});
+
 describe('evaluate, observed notes', () => {
   const greenLight = {
     self: {
