@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.0.9](https://github.com/mark-brannan/colregs-mcp/compare/v0.0.8...v0.0.9) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* **evaluate:** `others[i].observed: { lights, shapes, sounds }` is refused. Say what self made out as notes in `self.observed`, naming her by `id`.
+
+### Added
+
+* **evaluate:** observed notes sit on the vessel that made them ([#99](https://github.com/mark-brannan/colregs-mcp/issues/99)) ([80f5444](https://github.com/mark-brannan/colregs-mcp/commit/80f544486000788441d14a48df3d70bce5f88030))
+
 ## [0.0.8](https://github.com/mark-brannan/colregs-mcp/compare/v0.0.7...v0.0.8) (2026-12-20)
 
 
