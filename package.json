@@ -36,6 +36,7 @@
     "test": "vitest run",
     "build": "tsc -p tsconfig.build.json",
     "prepublishOnly": "npm run build",
+    "check:package": "node scripts/check-package.mjs",
     "start": "node dist/cli.js",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
@@ -52,5 +53,9 @@
     "tsx": "4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
-  }
+  },
+  "bundleDependencies": [
+    "colregs",
+    "colregs-engine"
+  ]
 }

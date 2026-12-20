@@ -7,7 +7,8 @@ both need an account, so those are the two steps a person does by hand.
 
 Merging release-please's release PR tags the commit, and
 [`publish.yml`](../.github/workflows/publish.yml) does the rest from that tag:
-npm, then the official MCP registry.
+a clean install of the package that has to start, then npm, then the official
+MCP registry.
 
 The Smithery upload and the directory's scan wait until that workflow is
 green; the release-PR check under Claude directory comes before the merge.

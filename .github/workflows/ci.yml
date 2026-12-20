@@ -20,6 +20,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm run check:package
 
   # Formatting gate: .prettierrc over the tree. On failure the annotation names
   # the fix, since the check's own output is the diff, not the command.

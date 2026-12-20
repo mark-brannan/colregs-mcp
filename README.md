@@ -175,7 +175,8 @@ own copy of `colregs` and the engine's are different releases.
 
 `colregs-engine` and `colregs` are installed from GitHub `main`, not from
 npm releases; the lockfile pins the commit. Both must resolve the same
-release.
+release. The published package carries both inside it, at the commits it was
+tested on, so installing it fetches neither.
 
 ## Privacy Policy
 
