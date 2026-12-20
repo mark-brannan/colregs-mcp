@@ -74,6 +74,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm run check:package # the tarball installs clean and starts
 
       # No NODE_AUTH_TOKEN -- authentication is the OIDC identity above.
       #
