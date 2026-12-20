@@ -5,7 +5,7 @@
 import { createRequire } from 'node:module';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { FISHING_AGROUND, SLOOP, TRAWLER_ANCHORED, call, connect } from './helpers.js';
+import { FISHING_AGROUND, MOTOR, SLOOP, TRAWLER_ANCHORED, call, connect } from './helpers.js';
 
 const require = createRequire(import.meta.url);
 const rulesJson = require('colregs/data/text/intl/2016/en-US.uscg.json');
@@ -205,10 +205,133 @@ describe('evaluate, appraisal and indicated', () => {
     expect(isError).toBe(false);
     expect(body.appraisal.others).toHaveLength(1);
   });
-  it('an other vessel needs to be known somehow: no neutral way', async () => {
+  it('an other whose detection is unsaid is appraised as neither in sight nor out of it', async () => {
+    const appraise = async (other: Record<string, unknown>) => {
+      const { isError, body } = await call(client, 'evaluate', {
+        circumstances: { self: { fact: SLOOP }, others: [{ fact: SLOOP, ...other }] },
+      });
+      expect(isError).toBe(false);
+      return body.appraisal.others[0];
+    };
+    const unsaid = await appraise({});
+    expect(unsaid.restedOn).toBe('asserted');
+    expect(unsaid.evaluation.applied).not.toContain('rule:11');
+    expect(unsaid.evaluation.applied).not.toContain('rule:19a');
+    const seen = await appraise({ detected: { visual: true } });
+    expect(seen.evaluation.applied).toContain('rule:11');
+    const radar = await appraise({ detected: { radar: true } });
+    expect(radar.evaluation.applied).toContain('rule:19a');
+  });
+});
+
+describe('evaluate, observed notes', () => {
+  const greenLight = {
+    self: {
+      id: 'self',
+      fact: { ...MOTOR, 'fact:visibility': 'visibility:good' },
+      hist: { 'hist:was_overtaking': false },
+      observed: [
+        {
+          means: 'visual',
+          of: 'A',
+          lights: ['light:sidelight_starboard'],
+          bearing_rel_deg: 330,
+        },
+      ],
+    },
+    others: [
+      {
+        id: 'A',
+        geo: { 'geo:rel_bearing_deg': 60, 'geo:risk_of_collision': true },
+        hist: { 'hist:was_overtaking': false },
+      },
+    ],
+  };
+
+  it('a green light alone: both candidates reach the caller, with opposite roles for self', async () => {
+    const { isError, body } = await call(client, 'evaluate', { circumstances: greenLight });
+    expect(isError).toBe(false);
+    const [other] = body.appraisal.others;
+    expect(other.restedOn).toBe('indicated');
+    expect(other.evaluation).toBeUndefined();
+    const roles = Object.fromEntries(
+      other.candidates.map(
+        (c: {
+          fact: Record<string, string>;
+          evaluation: { roles: { self: { role: string }[] } };
+        }) => [c.fact['fact:propulsion'], c.evaluation.roles.self.map((r) => r.role)],
+      ),
+    );
+    expect(roles).toEqual({
+      'propulsion:power': ['role:stand-on'],
+      'propulsion:sail': ['role:give-way'],
+    });
+    expect(other.decides).toEqual(['others[0].fact.fact:propulsion']);
+
+    const [indicated] = body.indicated;
+    expect(indicated.inSight).toBe(true);
+    expect(indicated.decides).toEqual(other.decides);
+    const means = Object.fromEntries(
+      indicated.couldBe.map((c: { fact: Record<string, string>; means: string[] }) => [
+        c.fact['fact:propulsion'],
+        c.means,
+      ]),
+    );
+    expect(means).toEqual({ 'propulsion:power': [], 'propulsion:sail': ['visual'] });
+  });
+
+  it('a blast only taken for hers is read both ways, and whose it was decides', async () => {
+    const { isError, body } = await call(client, 'evaluate', {
+      circumstances: {
+        self: {
+          fact: { ...MOTOR, 'fact:visibility': 'visibility:restricted' },
+          observed: [
+            { means: 'radar', of: 'A', bearing_rel_deg: 40, range_nm: 3 },
+            {
+              means: 'sound',
+              signal: [{ element: 'sound:prolonged_blast' }],
+              bearing_rel_deg: { from_deg: 270, to_deg: 90 },
+              of: 'A',
+              inferred: true,
+            },
+          ],
+        },
+        others: [{ id: 'A' }],
+      },
+    });
+    expect(isError).toBe(false);
+    const [indicated] = body.indicated;
+    expect(indicated.inSight).toBe(false);
+    expect(indicated.couldBe.map((c: { means: string[] }) => c.means)).toEqual([
+      ['radar'],
+      ['sound'],
+    ]);
+    expect(indicated.decides).toEqual(['self.observed[1].of']);
+  });
+
+  it('accepts a note nobody owns, with no other vessel in the record', async () => {
+    const { isError, body } = await call(client, 'evaluate', {
+      circumstances: {
+        self: {
+          fact: SLOOP,
+          observed: [{ means: 'sound', signal: [{ element: 'sound:prolonged_blast' }] }],
+        },
+      },
+    });
+    expect(isError).toBe(false);
+    expect(body.indicated).toEqual([]);
+  });
+
+  it('refuses the old record of lights on the other vessel', async () => {
+    const { self, others } = greenLight;
     const res = await client.callTool({
       name: 'evaluate',
-      arguments: { circumstances: { self: { fact: SLOOP }, others: [{ fact: SLOOP }] } },
+      arguments: {
+        circumstances: {
+          self,
+          others: [{ ...others[0], observed: { lights: ['light:sidelight_starboard'] } }],
+        },
+      },
     });
     expect(res.isError).toBe(true);
   });

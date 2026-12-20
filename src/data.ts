@@ -34,6 +34,10 @@ export interface LightsData {
   lights: Record<string, Record<string, unknown>>;
 }
 
+export interface SoundsData {
+  elements: Record<string, Record<string, unknown>>;
+}
+
 interface FactAxis {
   values: string[];
   cites?: Record<string, string>;
@@ -52,6 +56,7 @@ export interface FactsData {
   modifiers: Record<string, FactField>;
   numerics: Record<string, FactField>;
   booleans: Record<string, FactField>;
+  enums: Record<string, FactField & { values: string[] }>;
 }
 
 interface ApplicabilityData {
@@ -104,6 +109,7 @@ export const rules: RulesData = {
   ),
 };
 export const lights = require('colregs/data/lights.json') as LightsData;
+export const sounds = require('colregs/data/sounds.json') as SoundsData;
 export const facts = require('colregs/data/facts.json') as FactsData;
 const applicability = require('colregs/data/applicability.json') as ApplicabilityData;
 
