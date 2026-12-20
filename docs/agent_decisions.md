@@ -24,3 +24,6 @@ heading is the UTC stamp, so `agent_decisions.md#<stamp>` links one entry.
 
 ### 20261220t041009z
 - evaluate accepts fact:visibility and the other enum facts; fact:time stays refused Undo: the enums loop in buildFactRecordSchema ([#99](https://github.com/mark-brannan/colregs-mcp/pull/99))
+
+### 20261220t041014z
+- the coverage line says sound signals only as heard from another vessel Undo: the string in NOT_FOR_NAVIGATION ([#99](https://github.com/mark-brannan/colregs-mcp/pull/99))
