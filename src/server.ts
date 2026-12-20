@@ -175,7 +175,7 @@ const observedNote = z
         'True when `of` is only a guess: the note is then read both as hers and as not hers.',
       ),
     bearing_rel_deg: z
-      .union([z.number(), z.looseObject({ from_deg: z.number(), to_deg: z.number() })])
+      .union([z.number(), z.object({ from_deg: z.number(), to_deg: z.number() }).strict()])
       .optional()
       .describe(
         "Clockwise from the observer's own bow: a number, or an arc when only roughly known " +
@@ -190,7 +190,7 @@ const observedNote = z
           'show the observer and that is missing here counts against a candidate.',
       ),
     signal: z
-      .array(z.looseObject({ element: z.enum(ids(sounds.elements)), count: z.number().optional() }))
+      .array(z.object({ element: z.enum(ids(sounds.elements)), count: z.number().optional() }).strict())
       .optional()
       .describe('`sound` only: the signal heard, its elements in order. `count` defaults to 1.'),
   })

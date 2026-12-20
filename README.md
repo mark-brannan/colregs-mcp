@@ -59,8 +59,7 @@ four readings of it.
   shall-not-impede). Where what she could be changes the answer, there is
   one evaluation per candidate and `decides` names what would settle it.
 - **`indicated`**: for each other vessel, what `self`'s notes of her lights
-  and sound signals say she could be: every candidate, the entries behind it
-  and the means that bear it out.
+  and sound signals indicate she could be.
 - **`compliance`**: over a track of circumstances sampled through time, one
   verdict per vessel per obligation that attached: kept, breached or
   pending.
