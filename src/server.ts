@@ -7,7 +7,14 @@ import { evaluate } from 'colregs-engine';
 import type { Circumstances, FactRecord } from 'colregs-engine';
 import { z } from 'zod';
 
-import { COLREGS_VERSION, facts as factsData, lights, paragraphKeys, rules } from './data.js';
+import {
+  COLREGS_VERSION,
+  facts as factsData,
+  lights,
+  paragraphKeys,
+  rules,
+  sounds,
+} from './data.js';
 import { shapeEvaluation } from './shape.js';
 
 const require_ = (await import('node:module')).createRequire(import.meta.url);
@@ -18,7 +25,8 @@ export const VERSION: string = (require_('../package.json') as { version: string
 export const NOT_FOR_NAVIGATION =
   'Not for navigation. ' +
   'Coverage: COLREGS Part C lights only, international (high seas) text only, ' +
-  'lights at night only (no day shapes, no sound signals, no Part B steering rules), ' +
+  'lights at night only (no day shapes; sound signals only as the Rule 35 entries that bind ' +
+  'self and as heard from another vessel; no Part B steering rules), ' +
   'evaluated against pre-release colregs data (0.x), whose content is still being ' +
   'checked. Every entry id and paragraph cite in a response is verbatim from the ' +
   'colregs data package; nothing is paraphrased. This tool surface is a 0.0.x ' +
@@ -98,6 +106,11 @@ function buildFactRecordSchema() {
   for (const [key, f] of Object.entries(factsData.booleans)) {
     shape[key] = withNote(z.boolean().optional(), f.cite, f.note);
   }
+  for (const [key, f] of Object.entries(factsData.enums)) {
+    // Coverage is night only, so a daytime record is refused, not half answered.
+    if (key === 'fact:time') continue;
+    shape[key] = withNote(z.enum(f.values as [string, ...string[]]).optional(), f.cite, f.note);
+  }
   return z.object(shape).strict();
 }
 
@@ -139,7 +152,57 @@ const detectedMap = z.record(z.string(), detectedSet).meta({
 });
 
 const vesselId = () =>
-  z.string().optional().describe('Her name in the record, what the `detected` maps key her by.');
+  z
+    .string()
+    .optional()
+    .describe('Her name in the record, what `detected` maps and `observed` notes call her by.');
+
+const ids = (record: Record<string, unknown>) => Object.keys(record) as [string, ...string[]];
+
+// One note: a thing one vessel saw, heard or held. The vocabularies come from
+// the data; which keys go with which means is the engine's to check. The arc
+// and the signal elements are loose because the engine accepts extra keys there.
+const observedNote = z
+  .object({
+    means: z.enum(['visual', 'sound', 'radar', 'ais', 'vhf']),
+    of: z
+      .string()
+      .optional()
+      .describe('The `id` of the vessel it was. Leave out when nobody knows whose it was.'),
+    inferred: z
+      .boolean()
+      .optional()
+      .describe(
+        'True when `of` is only a guess: the note is then read both as hers and as not hers.',
+      ),
+    bearing_rel_deg: z
+      .union([z.number(), z.looseObject({ from_deg: z.number(), to_deg: z.number() })])
+      .optional()
+      .describe(
+        "Clockwise from the observer's own bow: a number, or an arc when only roughly known " +
+          '({from_deg: 270, to_deg: 90} is forward of the beam).',
+      ),
+    range_nm: z.number().optional(),
+    lights: z
+      .array(z.enum(ids(lights.lights)))
+      .optional()
+      .describe(
+        '`visual` only: the lights made out. List every one; a light the Rules would have her ' +
+          'show the observer and that is missing here counts against a candidate.',
+      ),
+    signal: z
+      .array(z.looseObject({ element: z.enum(ids(sounds.elements)), count: z.number().optional() }))
+      .optional()
+      .describe('`sound` only: the signal heard, its elements in order. `count` defaults to 1.'),
+  })
+  .strict()
+  .meta({
+    id: 'Observed',
+    description: 'One thing the vessel carrying this note saw, heard or held.',
+  });
+
+const observedNotes = (description: string) =>
+  z.array(observedNote).optional().describe(description);
 
 function vesselSchema() {
   return z
@@ -157,6 +220,10 @@ function vesselSchema() {
       act: namespacedRecord('act', 'What she is doing or intending now, stated, never derived.'),
       hist: namespacedRecord('hist', 'What has already been true and latches.'),
       detected: detectedMap.optional(),
+      observed: observedNotes(
+        "Self's own notes, of any other vessel or of nobody known. A note naming a vessel " +
+          'surely also fills her detection, bearing and range.',
+      ),
     })
     .strict();
 }
@@ -170,22 +237,22 @@ function otherSchema() {
         .optional()
         .describe(
           "Either one set, inline: self's detections of her. Or her own detections of the " +
-            "others, keyed by id. Each other must be detected by some means, here or in self's map.",
+            'others, keyed by id. When neither vessel says anything of detecting the other, ' +
+            'whether they are in sight is unsaid, and no rule that turns on it is applied.',
         ),
       bearing_deg: z.number().optional().describe("Her bearing relative to self's heading."),
       range_nm: z.number().optional().describe('Her range from self, nautical miles.'),
-      fact: factRecordSchema.optional().describe('What she is, as asserted by the caller.'),
-      observed: z
-        .object({
-          lights: z.array(z.string()).optional(),
-          shapes: z.array(z.string()).optional(),
-          sounds: z.array(z.string()).optional(),
-        })
-        .strict()
+      fact: factRecordSchema
         .optional()
         .describe(
-          'What self sees or hears of her: light, shape and sound ids, never what she exhibits.',
+          'What she is, as asserted by the caller; the appraisal then rests on it. Leave it out ' +
+            "or empty to rest on what self's notes indicate. Left out, she needs a note of " +
+            "her in self's `observed`.",
         ),
+      observed: observedNotes(
+        "Her own notes: what she saw, heard or held. What self made out of her goes in self's " +
+          '`observed`.',
+      ),
       kin: namespacedRecord('kin', 'Her absolute kinematic state.'),
       geo: namespacedRecord('geo', 'Pairwise geometry about her (CPA, TCPA, risk_of_collision).'),
       act: namespacedRecord('act', 'What she is doing or intending now.'),
@@ -263,11 +330,22 @@ export function createServer(): McpServer {
         '{count, relation, options}. relation is "none", "exactly_one" or "any_one_of". ' +
         PLURAL_ANSWER +
         ' optional_additions are lawful extras (relation any_subset_of) that do not ' +
-        'multiply the display set. Every id carries its paragraph cite, and ' +
-        'cited_paragraphs holds the verbatim text of every cited paragraph. ' +
+        'multiply the display set. An applied Rule 35 entry binds her to a sound signal, ' +
+        'which lawful_displays, being lights only, does not show. Every id carries its ' +
+        'paragraph cite, and cited_paragraphs holds the verbatim text of every cited paragraph. ' +
         'appraisal: what Part B requires of self on her own, then against each other ' +
-        "vessel (kind of encounter, risk of collision, each vessel's role). indicated: " +
-        'per other vessel, what her observed lights, shapes and sounds say she could be. ' +
+        "vessel (kind of encounter, risk of collision, each vessel's role). restedOn says " +
+        'whether that rests on her asserted fact, on what her signals indicated, or on ' +
+        'nothing. When what she could be changes the answer, there is no evaluation but ' +
+        "candidates, one evaluation each: self's role may differ between them, none is " +
+        'preferred, and the correct report is all of them and what decides. indicated: per ' +
+        "other vessel, what self's observed notes say she could be. couldBe lists every " +
+        'candidate, with the entries behind it (by) and the means that bear it out; ' +
+        'means without visual, where lights were made out, says a light she must show self ' +
+        'was not made out. An empty couldBe is nothing known. decides, here and in ' +
+        'appraisal, lists paths into the circumstances to what would settle it, such as ' +
+        'others[0].fact.fact:propulsion or self.observed[1].of. inSight is false also when ' +
+        'nothing was said of detection. ' +
         'appraisal and indicated are passed through from colregs-engine as returned, ' +
         'without the cite resolution signals has. Compliance over time is not read yet. ' +
         NOT_FOR_NAVIGATION,

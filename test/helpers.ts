@@ -31,6 +31,12 @@ export const SLOOP = {
   'fact:length_m': 11.6,
 };
 
+export const MOTOR = {
+  'fact:propulsion': 'propulsion:power',
+  'fact:activity': 'activity:none',
+  'fact:position': 'position:underway',
+};
+
 export const FISHING_AGROUND = {
   'fact:propulsion': 'propulsion:power',
   'fact:activity': 'activity:fishing',

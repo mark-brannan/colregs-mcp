@@ -45,9 +45,10 @@ then command `node`, argument `/absolute/path/to/colregs-mcp/dist/cli.js`.
 ### evaluate
 
 `circumstances` is the whole picture one vessel is in: `self` (her own
-facts), `others` (each other vessel, with what is known or observed of
-her) and `conditions` (visibility, environment). One call evaluates the
-picture; the response carries four readings of it.
+facts, and her notes of what she saw, heard or held), `others` (each other
+vessel, with what is known of her) and `conditions` (the water: narrow
+channel, traffic lane). One call evaluates the picture; the response carries
+four readings of it.
 
 - **`signals`**: every complete, lawful set of lights `self` may show. Each
   light carries its modality (`shall`, `may`, `shall-if-practicable`) and
@@ -55,9 +56,10 @@ picture; the response carries four readings of it.
 - **`appraisal`**: what the Rules require of `self` on her own, and then
   against each other vessel: the kind of encounter, whether risk of
   collision is asserted, and each vessel's role (stand-on, give-way,
-  shall-not-impede).
-- **`indicated`**: for each other vessel, what her observed lights, shapes
-  and sounds indicate she could be.
+  shall-not-impede). Where what she could be changes the answer, there is
+  one evaluation per candidate and `decides` names what would settle it.
+- **`indicated`**: for each other vessel, what `self`'s notes of her lights
+  and sound signals indicate she could be.
 - **`compliance`**: over a track of circumstances sampled through time, one
   verdict per vessel per obligation that attached: kept, breached or
   pending.
@@ -80,7 +82,9 @@ Takes a light id as it appears in a response, such as `light:sidelights`
 or `light:all_round`. Returns the Rule 21 definition: colour, character,
 arc in degrees and placement.
 
-## Example
+## Examples
+
+### Her own lights
 
 A 12 m sloop under way, alone.
 
@@ -88,10 +92,12 @@ A 12 m sloop under way, alone.
 {
   "circumstances": {
     "self": {
-      "fact:propulsion": "propulsion:sail",
-      "fact:activity": "activity:none",
-      "fact:position": "position:underway",
-      "fact:length_m": 11.6
+      "fact": {
+        "fact:propulsion": "propulsion:sail",
+        "fact:activity": "activity:none",
+        "fact:position": "position:underway",
+        "fact:length_m": 11.6
+      }
     }
   }
 }
@@ -101,7 +107,7 @@ Trimmed response:
 
 ```json
 {
-  "colregs": { "version": "0.3.4" },
+  "colregs": { "version": "0.3.14" },
   "signals": {
     "applied": [
       { "id": "rule:25a", "cite": "25(a)", "modality": "modality:shall" },
@@ -118,13 +124,15 @@ Trimmed response:
           "lights": [
             {
               "light": "light:sidelights",
-              "modality": "modality:shall",
-              "prescribed_by": { "id": "rule:25a", "cite": "25(a)" }
+              "combined": true,
+              "modality": "modality:may",
+              "prescribed_by": { "id": "rule:25b", "cite": "25(b)" }
             },
             {
               "light": "light:sternlight",
-              "modality": "modality:shall",
-              "prescribed_by": { "id": "rule:25a", "cite": "25(a)" }
+              "combined": true,
+              "modality": "modality:may",
+              "prescribed_by": { "id": "rule:25b", "cite": "25(b)" }
             }
           ]
         },
@@ -149,6 +157,97 @@ and nothing in the input settles it.
 
 [docs/demo.md](docs/demo.md) puts the same question to the same model with
 and without this server and shows both answers as captured.
+
+### A green light on the port bow
+
+A power-driven vessel at night makes out one green sidelight and no masthead
+light. What she saw is a note in her own `observed`, naming the vessel by
+`id`.
+
+```json
+{
+  "circumstances": {
+    "self": {
+      "fact": {
+        "fact:propulsion": "propulsion:power",
+        "fact:activity": "activity:none",
+        "fact:position": "position:underway"
+      },
+      "hist": { "hist:was_overtaking": false },
+      "observed": [
+        {
+          "means": "visual",
+          "of": "A",
+          "lights": ["light:sidelight_starboard"],
+          "bearing_rel_deg": 330
+        }
+      ]
+    },
+    "others": [
+      {
+        "id": "A",
+        "geo": { "geo:rel_bearing_deg": 60, "geo:risk_of_collision": true },
+        "hist": { "hist:was_overtaking": false }
+      }
+    ]
+  }
+}
+```
+
+Trimmed response:
+
+```json
+{
+  "appraisal": {
+    "self": { "...": "..." },
+    "others": [
+      {
+        "restedOn": "indicated",
+        "candidates": [
+          {
+            "fact": { "fact:propulsion": "propulsion:power", "...": "..." },
+            "evaluation": {
+              "roles": {
+                "self": [{ "role": "role:stand-on", "by": "rule:15a:keep_out_of_the_way" }]
+              }
+            }
+          },
+          {
+            "fact": { "fact:propulsion": "propulsion:sail", "...": "..." },
+            "evaluation": {
+              "roles": { "self": [{ "role": "role:give-way", "by": "rule:18a_iv" }] }
+            }
+          }
+        ],
+        "decides": ["others[0].fact.fact:propulsion"]
+      }
+    ]
+  },
+  "indicated": [
+    {
+      "inSight": true,
+      "couldBe": [
+        {
+          "fact": { "fact:propulsion": "propulsion:power", "...": "..." },
+          "by": ["rule:23a_iii_iv", "rule:23a_i"],
+          "means": []
+        },
+        {
+          "fact": { "fact:propulsion": "propulsion:sail", "...": "..." },
+          "by": ["rule:25a"],
+          "means": ["visual"]
+        }
+      ],
+      "decides": ["others[0].fact.fact:propulsion"]
+    }
+  ]
+}
+```
+
+The two candidates give her opposite roles, so both are returned. The
+power-driven one has no `means` because the masthead light she must show was
+not made out. A note can also leave `of` out, when nobody knows whose it was,
+or mark it `"inferred": true`, when it is a guess to be read both ways.
 
 ## Response shape
 
