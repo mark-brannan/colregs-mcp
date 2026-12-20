@@ -21,3 +21,6 @@ heading is the UTC stamp, so `agent_decisions.md#<stamp>` links one entry.
 
 ### 20261220t030904z
 - Bundle colregs and colregs-engine in the npm tarball instead of an npm-shrinkwrap.json Undo: drop bundleDependencies ([#98](https://github.com/mark-brannan/colregs-mcp/pull/98))
+
+### 20261220t041009z
+- evaluate accepts fact:visibility and the other enum facts; fact:time stays refused Undo: the enums loop in buildFactRecordSchema ([#99](https://github.com/mark-brannan/colregs-mcp/pull/99))
