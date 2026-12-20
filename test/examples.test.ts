@@ -418,6 +418,18 @@ describe('evaluate, the limits its description states', () => {
     ).toEqual([]);
   });
 
+  it('a position in the shape the schema names reaches the engine, another shape does not', async () => {
+    const at = (position: Record<string, number>) =>
+      client.callTool({
+        name: 'evaluate',
+        arguments: {
+          circumstances: { self: { fact: SLOOP, kin: { 'kin:position': position } } },
+        },
+      });
+    expect((await at({ latitude: 48.5, longitude: -123.1 })).isError).toBeFalsy();
+    expect((await at({ lat: 48.5, lon: -123.1 })).isError).toBe(true);
+  });
+
   // Self under sail, dead astern of a power-driven vessel and closing.
   const astern = async (
     was: { self?: boolean; other?: boolean },
