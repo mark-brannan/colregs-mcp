@@ -141,6 +141,11 @@ const LIGHTS_BY_ID =
   'single all-round white one, Rule 30(b). Say what was seen beside any candidate resting on ' +
   'light:all_round.';
 
+// Self's records are one each, and the engine pairs them with every other vessel.
+const SELF_PER_PAIR =
+  "Self's one value is read against every vessel in others: with more than one, evaluate " +
+  'each pair on its own.';
+
 const OVERTAKING =
   'Overtaking, Rule 13, is read two ways. From geometry, 13(b): the overtaken vessel has ' +
   'geo:rel_bearing_deg between 112.5 and 247.5 and hist:was_overtaking false, and ' +
@@ -149,7 +154,24 @@ const OVERTAKING =
   'crossing and most roles under Rules 12, 15 and 18 need it false and go missing without ' +
   'it. State it on self and on every other vessel, with geo:tcpa_s. False on the overtaking ' +
   "vessel, with geo:tcpa_s or the other's hist:was_overtaking left out, hides that she is " +
-  'overtaking, and Rule 18 can then name her stand-on.';
+  'overtaking, and Rule 18 can then name her stand-on. ' +
+  SELF_PER_PAIR;
+
+// The limits in brief. A client may cut a tool description at 4,096 characters,
+// so each is said in full on the schema field it bears on.
+const CANDIDATES_BRIEF =
+  'couldBe is drawn only from power-driven and sailing vessels underway with activity:none ' +
+  'and no length: none at anchor, fishing, towing or otherwise is ever listed, so one ' +
+  'candidate does not identify her, and empty never means no vessel fits.';
+
+const LIGHTS_BRIEF =
+  'Lights are matched by id alone, not colour, number or arrangement: one all-round light ' +
+  "reads as 25(c)'s sailing vessel, though it may be a vessel at anchor, 30(b).";
+
+const OVERTAKING_BRIEF =
+  'Overtaking, Rule 13: state hist:was_overtaking on self and every other vessel, with ' +
+  'geo:tcpa_s, or it can be hidden and the overtaking vessel named stand-on. ' +
+  SELF_PER_PAIR;
 
 // The rest of a Circumstances record as colregs-engine's unified evaluate
 // reads it, built from facts.json `situation` so every key it accepts is
@@ -269,7 +291,7 @@ const observedNote = z
   .strict()
   .meta({
     id: 'Observed',
-    description: 'One thing the vessel carrying this note saw, heard or held.',
+    description: 'One thing the vessel carrying this note saw, heard or held. ' + CANDIDATES,
   });
 
 const observedNotes = (description: string) =>
@@ -285,13 +307,19 @@ function vesselSchema() {
         .describe('Absolute kinematic state (position, heading, speed, dynamics).'),
       geo: ownGeoSchema
         .optional()
-        .describe('Geometry measured from her own frame (relative bearing, windward).'),
+        .describe(
+          'Geometry measured from her own frame (relative bearing, windward). geo:windward: ' +
+            SELF_PER_PAIR,
+        ),
       act: actSchema
         .optional()
         .describe('What she is doing or intending now, stated, never derived.'),
       hist: histSchema
         .optional()
-        .describe('What has already been true of self: whether she was the overtaking vessel.'),
+        .describe(
+          'What has already been true of self: whether she was the overtaking vessel. ' +
+            SELF_PER_PAIR,
+        ),
       detected: detectedMap.optional(),
       observed: observedNotes(
         "Self's own notes, of any other vessel or of nobody known. A note naming a vessel " +
@@ -426,14 +454,14 @@ export function createServer(): McpServer {
         'candidate that fits, with the entries behind it (by) and the means that bear it out; ' +
         'means without visual, where lights were made out, says a light she must show self ' +
         'was not made out. ' +
-        CANDIDATES +
+        CANDIDATES_BRIEF +
         ' ' +
-        LIGHTS_BY_ID +
+        LIGHTS_BRIEF +
         ' decides, here and in appraisal, lists paths into the circumstances to what would ' +
         'settle it, such as ' +
         'others[0].fact.fact:propulsion or self.observed[1].of. inSight is false also when ' +
         'nothing was said of detection. ' +
-        OVERTAKING +
+        OVERTAKING_BRIEF +
         ' ' +
         'appraisal and indicated are passed through from colregs-engine as returned, ' +
         'without the cite resolution signals has. Compliance over time is not read yet. ' +

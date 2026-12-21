@@ -430,6 +430,30 @@ describe('evaluate, the limits its description states', () => {
     expect((await at({ lat: 48.5, lon: -123.1 })).isError).toBe(true);
   });
 
+  it("self's one history is read against every other vessel", async () => {
+    const other = (id: string, bearing_deg: number, rel: number) => ({
+      id,
+      fact: MOTOR,
+      detected: { visual: true },
+      bearing_deg,
+      geo: { 'geo:rel_bearing_deg': rel, 'geo:risk_of_collision': true, 'geo:tcpa_s': 600 },
+      hist: { 'hist:was_overtaking': false },
+    });
+    // A ahead, self dead astern of her; B crossing from self's port bow.
+    const againstB = async (was: boolean) => {
+      const { isError, body } = await call(client, 'evaluate', {
+        circumstances: {
+          self: { fact: MOTOR, hist: { 'hist:was_overtaking': was } },
+          others: [other('A', 0, 180), other('B', 300, 60)],
+        },
+      });
+      expect(isError).toBe(false);
+      return body.appraisal.others[1].evaluation.roles.self.map((r: { role: string }) => r.role);
+    };
+    expect(await againstB(true)).toEqual(['role:give-way']);
+    expect(await againstB(false)).toEqual(['role:stand-on']);
+  });
+
   // Self under sail, dead astern of a power-driven vessel and closing.
   const astern = async (
     was: { self?: boolean; other?: boolean },
@@ -610,6 +634,8 @@ describe('tool descriptions', () => {
     const ev = tools.find((t) => t.name === 'evaluate')!;
     expect(ev.description).toContain('has no equipment fact');
     expect(ev.description).toContain('every option is equally lawful');
+    // Claude Code cuts a longer description sent up front, limits and coverage with it.
+    expect(ev.description!.length).toBeLessThanOrEqual(4096);
     type Obj = {
       properties: Record<string, Obj>;
       items: Obj;
