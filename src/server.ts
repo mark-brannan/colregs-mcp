@@ -360,7 +360,7 @@ function otherSchema() {
         .describe(
           'Geometry about her. geo:rel_bearing_deg and geo:windward are measured from her own ' +
             'frame, so geo:rel_bearing_deg is the bearing of self off her bow; the rest is the ' +
-            "pair's.",
+            "pair's. In sight is said with `detected` and range with `range_nm`, not here.",
         ),
       act: actSchema.optional().describe('What she is doing or intending now.'),
       hist: histSchema
