@@ -154,7 +154,9 @@ const OVERTAKING =
   'crossing and most roles under Rules 12, 15 and 18 need it false and go missing without ' +
   'it. State it on self and on every other vessel, with geo:tcpa_s. False on the overtaking ' +
   "vessel, with geo:tcpa_s or the other's hist:was_overtaking left out, hides that she is " +
-  'overtaking, and Rule 18 can then name her stand-on. ' +
+  'overtaking, and Rule 18 can then name her stand-on. Geometry also needs the overtaken ' +
+  "vessel's geo:rel_bearing_deg, or kin:heading_deg on both with bearing_deg: without " +
+  'either the overtaking is hidden the same way. ' +
   SELF_PER_PAIR;
 
 // The limits in brief. A client may cut a tool description at 4,096 characters,
@@ -169,14 +171,26 @@ const LIGHTS_BRIEF =
   "reads as 25(c)'s sailing vessel, though it may be a vessel at anchor, 30(b).";
 
 const OVERTAKING_BRIEF =
-  'Overtaking, Rule 13: state hist:was_overtaking on self and every other vessel, with ' +
-  'geo:tcpa_s, or it can be hidden and the overtaking vessel named stand-on. ' +
+  'Overtaking, Rule 13: state hist:was_overtaking on self and every other vessel, geo:tcpa_s, ' +
+  "and the overtaken vessel's geo:rel_bearing_deg (or both kin:heading_deg and " +
+  'bearing_deg), or it can be ' +
+  'hidden and the overtaking vessel named stand-on. ' +
   SELF_PER_PAIR;
 
 // The rest of a Circumstances record as colregs-engine's unified evaluate
 // reads it, built from facts.json `situation` so every key it accepts is
 // named, with the data's own note.
 const NULLABLE = new Set(['hist:latched_at_s']);
+
+// Said after the data's note where that note alone would mislead about `evaluate`.
+const EVALUATE_NOTES: Record<string, string> = {
+  'kin:position':
+    'evaluate derives no range or bearing from it: give bearing_deg, range_nm and ' +
+    'geo:rel_bearing_deg (which it can derive from kin:heading_deg on both with bearing_deg).',
+  'geo:risk_of_collision':
+    'Rules 12, 14 and 15 give nothing unless this is stated true. It is not taken from CPA, ' +
+    'TCPA or bearing change, even where 7(d)(i) reports the risk as asserted.',
+};
 
 function situationField(key: string, f: SituationField): z.ZodTypeAny {
   const base =
@@ -190,7 +204,12 @@ function situationField(key: string, f: SituationField): z.ZodTypeAny {
             ? z.object({ latitude: z.number(), longitude: z.number() }).strict()
             : undefined;
   if (!base) throw new Error(`facts.json situation: no input type for '${key}' (${f.type}).`);
-  const about = [f.cite && `Cite ${f.cite}.`, f.unit && `Unit: ${f.unit}.`, f.note]
+  const about = [
+    f.cite && `Cite ${f.cite}.`,
+    f.unit && `Unit: ${f.unit}.`,
+    f.note,
+    EVALUATE_NOTES[key],
+  ]
     .filter(Boolean)
     .join(' ');
   return (NULLABLE.has(key) ? base.nullable() : base).optional().describe(about);
@@ -308,8 +327,10 @@ function vesselSchema() {
       geo: ownGeoSchema
         .optional()
         .describe(
-          'Geometry measured from her own frame (relative bearing, windward). geo:windward: ' +
-            SELF_PER_PAIR,
+          'Geometry measured from her own frame (relative bearing, windward). Each value on ' +
+            'self is read against every vessel in others. With more than one, put each ' +
+            "vessel's bearing in her own others[].bearing_deg, which replaces self's " +
+            'geo:rel_bearing_deg for that pair; for geo:windward, evaluate each pair on its own.',
         ),
       act: actSchema
         .optional()
@@ -441,9 +462,9 @@ export function createServer(): McpServer {
         '{count, relation, options}. relation is "none", "exactly_one" or "any_one_of". ' +
         PLURAL_ANSWER +
         ' optional_additions are lawful extras (relation any_subset_of) that do not ' +
-        'multiply the display set. An applied Rule 35 entry binds her to a sound signal, ' +
-        'which lawful_displays, being lights only, does not show. Every id carries its ' +
-        'paragraph cite, and cited_paragraphs holds the verbatim text of every cited paragraph. ' +
+        'multiply the displays. An applied Rule 35 entry binds her to a sound signal, ' +
+        'which lawful_displays (lights only) does not show. Every id carries its ' +
+        'paragraph cite, and cited_paragraphs holds the verbatim text of each. ' +
         'appraisal: what Part B requires of self on her own, then against each other ' +
         "vessel (kind of encounter, risk of collision, each vessel's role). restedOn says " +
         'whether that rests on her asserted fact, on what her signals indicated, or on ' +
@@ -459,12 +480,12 @@ export function createServer(): McpServer {
         LIGHTS_BRIEF +
         ' decides, here and in appraisal, lists paths into the circumstances to what would ' +
         'settle it, such as ' +
-        'others[0].fact.fact:propulsion or self.observed[1].of. inSight is false also when ' +
+        'others[0].fact.fact:propulsion. inSight is false also when ' +
         'nothing was said of detection. ' +
         OVERTAKING_BRIEF +
         ' ' +
-        'appraisal and indicated are passed through from colregs-engine as returned, ' +
-        'without the cite resolution signals has. Compliance over time is not read yet. ' +
+        "appraisal and indicated are colregs-engine's, as returned, without signals' cite " +
+        'resolution. Compliance over time is not read yet. ' +
         NOT_FOR_NAVIGATION,
       inputSchema: { circumstances: circumstancesSchema() },
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },

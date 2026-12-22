@@ -454,10 +454,106 @@ describe('evaluate, the limits its description states', () => {
     expect(await againstB(false)).toEqual(['role:stand-on']);
   });
 
+  const rolesOf = (o: {
+    evaluation: { roles: { self: { role: string; by: string }[] } };
+  }): string[] => o.evaluation.roles.self.map((r) => `${r.role} ${r.by}`);
+
+  it("self's own relative bearing is read against every vessel without one", async () => {
+    const other = (id: string, rel: number) => ({
+      id,
+      fact: MOTOR,
+      detected: { visual: true },
+      geo: { 'geo:rel_bearing_deg': rel, 'geo:risk_of_collision': true, 'geo:tcpa_s': 600 },
+      hist: { 'hist:was_overtaking': false },
+    });
+    const run = async (own: Record<string, unknown>, a: object, b: object) => {
+      const { isError, body } = await call(client, 'evaluate', {
+        circumstances: {
+          self: { fact: MOTOR, hist: { 'hist:was_overtaking': false }, ...own },
+          others: [
+            { ...other('A', 300), ...a },
+            { ...other('B', 60), ...b },
+          ],
+        },
+      });
+      expect(isError).toBe(false);
+      return body.appraisal.others.map(rolesOf);
+    };
+    const give = ['role:give-way rule:15a:keep_out_of_the_way'];
+    const stand = ['role:stand-on rule:15a:keep_out_of_the_way'];
+    const own = { geo: { 'geo:rel_bearing_deg': 60 } };
+    expect(await run(own, {}, {})).toEqual([give, give]);
+    expect(await run(own, { bearing_deg: 60 }, { bearing_deg: 300 })).toEqual([give, stand]);
+  });
+
+  it('no range or bearing is derived from a pair of positions', async () => {
+    const hist = { 'hist:was_overtaking': false };
+    const kin = (latitude: number) => ({
+      'kin:position': { latitude, longitude: -123 },
+      'kin:heading_deg': 0,
+    });
+    const run = async (bearing: { bearing_deg?: number }) => {
+      const { isError, body } = await call(client, 'evaluate', {
+        circumstances: {
+          self: { fact: SLOOP, hist, kin: kin(48) },
+          others: [
+            {
+              fact: MOTOR,
+              detected: { visual: true },
+              geo: { 'geo:risk_of_collision': true, 'geo:tcpa_s': 600 },
+              hist,
+              kin: kin(48.02),
+              ...bearing,
+            },
+          ],
+        },
+      });
+      expect(isError).toBe(false);
+      return rolesOf(body.appraisal.others[0]);
+    };
+    expect(await run({})).toEqual(['role:stand-on rule:18a_iv']);
+    expect(await run({ bearing_deg: 0 })).toEqual(['role:give-way rule:13a']);
+  });
+
+  it('crossing needs risk of collision stated, though 7(d)(i) reports it asserted', async () => {
+    const hist = { 'hist:was_overtaking': false };
+    const run = async (stated: { 'geo:risk_of_collision'?: boolean }) => {
+      const { isError, body } = await call(client, 'evaluate', {
+        circumstances: {
+          self: { fact: MOTOR, hist },
+          others: [
+            {
+              fact: MOTOR,
+              detected: { visual: true },
+              bearing_deg: 45,
+              geo: {
+                'geo:rel_bearing_deg': 300,
+                'geo:tcpa_s': 600,
+                'geo:cpa_m': 0,
+                'geo:bearing_change_deg_min': 0,
+                ...stated,
+              },
+              hist,
+            },
+          ],
+        },
+      });
+      expect(isError).toBe(false);
+      const [o] = body.appraisal.others;
+      expect(o.evaluation.risk_of_collision.asserted).toBe(true);
+      return rolesOf(o);
+    };
+    expect(await run({})).toEqual([]);
+    expect(await run({ 'geo:risk_of_collision': true })).toEqual([
+      'role:give-way rule:15a:keep_out_of_the_way',
+    ]);
+  });
+
   // Self under sail, dead astern of a power-driven vessel and closing.
   const astern = async (
     was: { self?: boolean; other?: boolean },
     tcpa?: number,
+    herBearing: number | null = 180,
   ): Promise<string[]> => {
     const hist = (b?: boolean) => (b === undefined ? {} : { hist: { 'hist:was_overtaking': b } });
     const { isError, body } = await call(client, 'evaluate', {
@@ -469,7 +565,7 @@ describe('evaluate, the limits its description states', () => {
             detected: { visual: true },
             bearing_deg: 0,
             geo: {
-              'geo:rel_bearing_deg': 180,
+              ...(herBearing === null ? {} : { 'geo:rel_bearing_deg': herBearing }),
               'geo:risk_of_collision': true,
               ...(tcpa === undefined ? {} : { 'geo:tcpa_s': tcpa }),
             },
@@ -486,6 +582,12 @@ describe('evaluate, the limits its description states', () => {
 
   it('overtaking is read from geometry once tcpa and both histories are given', async () => {
     expect(await astern({ self: false, other: false }, 600)).toEqual(['role:give-way rule:13a']);
+  });
+
+  it('overtaking is hidden when her bearing of self is left out', async () => {
+    expect(await astern({ self: false, other: false }, 600, null)).toEqual([
+      'role:stand-on rule:18a_iv',
+    ]);
   });
 
   it('overtaking is read from history alone', async () => {
