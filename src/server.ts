@@ -172,7 +172,7 @@ const LIGHTS_BRIEF =
 
 const OVERTAKING_BRIEF =
   'Overtaking, Rule 13: state hist:was_overtaking on self and every other vessel, geo:tcpa_s, ' +
-  "and the overtaken vessel's geo:rel_bearing_deg (or both kin:heading_deg and " +
+  "and the overtaken vessel's geo:rel_bearing_deg (or kin:heading_deg on both and " +
   'bearing_deg), or it can be ' +
   'hidden and the overtaking vessel named stand-on. ' +
   SELF_PER_PAIR;
@@ -187,6 +187,12 @@ const EVALUATE_NOTES: Record<string, string> = {
   'kin:position':
     'evaluate derives no range or bearing from it: give bearing_deg, range_nm and ' +
     'geo:rel_bearing_deg (which it can derive from kin:heading_deg on both with bearing_deg).',
+  'kin:sog_kn':
+    'evaluate reads no speed and derives no CPA or TCPA from it: its 13(b) also needs ' +
+    'geo:tcpa_s stated above 0.',
+  'geo:tcpa_s':
+    'Not derived from positions, headings and speeds. Rule 13 from geometry and 7(d)(i) apply ' +
+    'only when it is stated above 0.',
   'geo:risk_of_collision':
     'Rules 12, 14 and 15 give nothing unless this is stated true. It is not taken from CPA, ' +
     'TCPA or bearing change, even where 7(d)(i) reports the risk as asserted.',
