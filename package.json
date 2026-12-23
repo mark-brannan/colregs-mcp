@@ -42,16 +42,16 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "colregs": "github:mark-brannan/colregs#main",
     "colregs-engine": "github:mark-brannan/colregs-engine#main",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
-    "prettier": "3.10.2",
-    "tsx": "4.23.15",
-    "typescript": "^7.0.2",
+    "prettier": "3.10.3",
+    "tsx": "4.23.16",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },
   "bundleDependencies": [
