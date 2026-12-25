@@ -139,10 +139,11 @@ const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'];
  */
 export function paragraphKeys(cite: string): string[] {
   const c = cite.trim();
-  if (c in rules.paragraphs) return [c];
+  // A bare number may itself be a paragraph (the opening clause): test it first.
   if (/^\d+$/.test(c)) {
     return Object.keys(rules.paragraphs).filter((k) => rules.paragraphs[k].rule === c);
   }
+  if (c in rules.paragraphs) return [c];
   const range = /^(.*)\((\w+)\)-\((\w+)\)$/.exec(c);
   if (range) {
     const [, head, from, to] = range;
