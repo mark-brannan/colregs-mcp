@@ -63,6 +63,13 @@ jobs:
           set -euo pipefail
           if git diff --quiet -- package-lock.json; then
             echo "pins already at the tip of main"
+            # A pull request still open from an earlier run is obsolete. The
+            # branch stays. A fork's branch of the same name is not ours.
+            prs=$(gh pr list --head "$BRANCH" --base main --state open \
+              --json number,isCrossRepository --jq '.[] | select(.isCrossRepository | not) | .number')
+            for pr in $prs; do
+              gh pr close "$pr" --comment "Closed by Refresh upstream: main already has the pins at the tip."
+            done
             exit 0
           fi
           base=$(git rev-parse HEAD)
