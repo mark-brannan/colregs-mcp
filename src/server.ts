@@ -15,6 +15,7 @@ import {
   rules,
   sounds,
 } from './data.js';
+import type { SituationField } from './data.js';
 import { shapeEvaluation } from './shape.js';
 
 const require_ = (await import('node:module')).createRequire(import.meta.url);
@@ -118,15 +119,131 @@ function buildFactRecordSchema() {
 // under definitions and points at it, instead of inlining every copy.
 const factRecordSchema = buildFactRecordSchema().meta({ id: 'FactRecord' });
 
-// Input for `evaluate`: a Circumstances record as colregs-engine's unified
-// evaluate reads it (curia colregs-domain-model). kin/geo/act/hist/env key
-// sets are compile-time only in colregs-engine, unlike facts.json, so those
-// are open records, not generated like factRecordSchema.
-const namespacedRecord = (prefix: string, note: string) =>
-  z
-    .record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))
-    .optional()
-    .describe(`Keys namespaced \`${prefix}:*\` per colregs-engine. ${note}`);
+// What couldBe is drawn from, and what it can never hold. The engine reads a
+// note back against these two vessels and no others.
+const CANDIDATES =
+  'couldBe is drawn from two kinds of vessel only, power-driven and sailing, each underway ' +
+  'with activity:none and no length. No other vessel is tried, so none is ever listed, ' +
+  'however well she fits: at anchor, aground, not under command, restricted in her ability to ' +
+  'manoeuvre, constrained by her draught, fishing, trawling, towing, pushing, being towed, on ' +
+  'pilotage duty, under oars, or showing lights only her length allows. One prolonged and two ' +
+  'short blasts return the sailing vessel alone, though Rule 35(c) gives that signal to ' +
+  'vessels not under command, restricted, constrained, fishing, and towing or pushing as ' +
+  'well. So a single candidate does not identify her, and the appraisal resting on it holds ' +
+  'only if she is one of the two. An empty couldBe means nothing readable was noted or ' +
+  'neither of the two was matched, never that no vessel fits: both sidelights made out at ' +
+  'once, a vessel seen head on, match nothing.';
+
+const LIGHTS_BY_ID =
+  'Lights are matched by id alone: colour, number and arrangement cannot be reported and are ' +
+  "not compared. One all-round light of any colour matches Rule 25(c)'s two, red over green, " +
+  'and returns a sailing vessel, though a vessel of less than 50 m at anchor may show a ' +
+  'single all-round white one, Rule 30(b). Say what was seen beside any candidate resting on ' +
+  'light:all_round.';
+
+// Self's records are one each, and the engine pairs them with every other vessel.
+const SELF_PER_PAIR =
+  "Self's one value is read against every vessel in others: with more than one, evaluate " +
+  'each pair on its own.';
+
+const OVERTAKING =
+  'Overtaking, Rule 13, is read two ways. From geometry, 13(b): the overtaken vessel has ' +
+  'geo:rel_bearing_deg between 112.5 and 247.5 and hist:was_overtaking false, and ' +
+  "others[].geo has geo:tcpa_s above 0. From history, 13(d): the overtaking vessel's own " +
+  'hist:was_overtaking is true. hist:was_overtaking left out is not read as false: head-on, ' +
+  'crossing and most roles under Rules 12, 15 and 18 need it false and go missing without ' +
+  'it. State it on self and on every other vessel, with geo:tcpa_s. False on the overtaking ' +
+  "vessel, with geo:tcpa_s or the other's hist:was_overtaking left out, hides that she is " +
+  'overtaking, and Rule 18 can then name her stand-on. Geometry also needs the overtaken ' +
+  "vessel's geo:rel_bearing_deg, or kin:heading_deg on both with bearing_deg: without " +
+  'either the overtaking is hidden the same way. ' +
+  SELF_PER_PAIR;
+
+// The limits in brief. A client may cut a tool description at 4,096 characters,
+// so each is said in full on the schema field it bears on.
+const CANDIDATES_BRIEF =
+  'couldBe is drawn only from power-driven and sailing vessels underway with activity:none ' +
+  'and no length: none at anchor, fishing, towing or otherwise is ever listed, so one ' +
+  'candidate does not identify her, and empty never means no vessel fits.';
+
+const LIGHTS_BRIEF =
+  'Lights are matched by id alone, not colour, number or arrangement: one all-round light ' +
+  "reads as 25(c)'s sailing vessel, though it may be a vessel at anchor, 30(b).";
+
+const OVERTAKING_BRIEF =
+  'Overtaking, Rule 13: state hist:was_overtaking on self and every other vessel, geo:tcpa_s, ' +
+  "and the overtaken vessel's geo:rel_bearing_deg (or kin:heading_deg on both and " +
+  'bearing_deg), or it can be ' +
+  'hidden and the overtaking vessel named stand-on. ' +
+  SELF_PER_PAIR;
+
+// The rest of a Circumstances record as colregs-engine's unified evaluate
+// reads it, built from facts.json `situation` so every key it accepts is
+// named, with the data's own note.
+const NULLABLE = new Set(['hist:latched_at_s']);
+
+// Said after the data's note where that note alone would mislead about `evaluate`.
+const EVALUATE_NOTES: Record<string, string> = {
+  'kin:position':
+    'evaluate derives no range or bearing from it: give bearing_deg, range_nm and ' +
+    'geo:rel_bearing_deg (which it can derive from kin:heading_deg on both with bearing_deg).',
+  'kin:sog_kn':
+    'evaluate reads no speed and derives no CPA or TCPA from it: its 13(b) also needs ' +
+    'geo:tcpa_s stated above 0.',
+  'geo:tcpa_s':
+    'Not derived from positions, headings and speeds. Rule 13 from geometry and 7(d)(i) apply ' +
+    'only when it is stated above 0.',
+  'geo:risk_of_collision':
+    'Rules 12, 14 and 15 give nothing unless this is stated true. It is not taken from CPA, ' +
+    'TCPA or bearing change, even where 7(d)(i) reports the risk as asserted.',
+};
+
+function situationField(key: string, f: SituationField): z.ZodTypeAny {
+  const base =
+    f.type === 'boolean'
+      ? z.boolean()
+      : f.type === 'number'
+        ? z.number()
+        : f.type === 'enum'
+          ? z.enum(f.values as [string, ...string[]])
+          : f.type === 'position'
+            ? z.object({ latitude: z.number(), longitude: z.number() }).strict()
+            : undefined;
+  if (!base) throw new Error(`facts.json situation: no input type for '${key}' (${f.type}).`);
+  const about = [
+    f.cite && `Cite ${f.cite}.`,
+    f.unit && `Unit: ${f.unit}.`,
+    f.note,
+    EVALUATE_NOTES[key],
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return (NULLABLE.has(key) ? base.nullable() : base).optional().describe(about);
+}
+
+/** Facts of one class. Keys without a prefix are the data's own prose. */
+function situationRecord(fields: Record<string, SituationField>, omit: string[] = []) {
+  return z
+    .object(
+      Object.fromEntries(
+        Object.entries(fields)
+          .filter(([key]) => key.includes(':') && !omit.includes(key))
+          .map(([key, f]) => [key, situationField(key, f)]),
+      ),
+    )
+    .strict();
+}
+
+const { kinematics, geometry, history, environment, acts } = factsData.situation;
+const kinSchema = situationRecord(kinematics).meta({ id: 'Kinematics' });
+const actSchema = situationRecord(acts).meta({ id: 'Acts' });
+const histSchema = situationRecord(history).meta({ id: 'History', description: OVERTAKING });
+const ownGeoSchema = situationRecord(geometry.directional);
+// The engine refuses these two here: `detected` and `range_nm` say them.
+const otherGeoSchema = situationRecord({ ...geometry.directional, ...geometry.symmetric }, [
+  'geo:in_sight',
+  'geo:range_m',
+]);
 
 // One vessel's detections of another: a set of means, each yes or no.
 const detectedSet = z
@@ -188,7 +305,8 @@ const observedNote = z
       .optional()
       .describe(
         '`visual` only: the lights made out. List every one; a light the Rules would have her ' +
-          'show the observer and that is missing here counts against a candidate.',
+          'show the observer and that is missing here counts against a candidate. ' +
+          LIGHTS_BY_ID,
       ),
     signal: z
       .array(z.looseObject({ element: z.enum(ids(sounds.elements)), count: z.number().optional() }))
@@ -198,7 +316,7 @@ const observedNote = z
   .strict()
   .meta({
     id: 'Observed',
-    description: 'One thing the vessel carrying this note saw, heard or held.',
+    description: 'One thing the vessel carrying this note saw, heard or held. ' + CANDIDATES,
   });
 
 const observedNotes = (description: string) =>
@@ -209,16 +327,26 @@ function vesselSchema() {
     .object({
       id: vesselId(),
       fact: factRecordSchema.describe('What this vessel is and is doing.'),
-      kin: namespacedRecord(
-        'kin',
-        'Absolute kinematic state (position, heading, speed, dynamics).',
-      ),
-      geo: namespacedRecord(
-        'geo',
-        'Geometry measured from her own frame (relative bearing, windward).',
-      ),
-      act: namespacedRecord('act', 'What she is doing or intending now, stated, never derived.'),
-      hist: namespacedRecord('hist', 'What has already been true and latches.'),
+      kin: kinSchema
+        .optional()
+        .describe('Absolute kinematic state (position, heading, speed, dynamics).'),
+      geo: ownGeoSchema
+        .optional()
+        .describe(
+          'Geometry measured from her own frame (relative bearing, windward). Each value on ' +
+            'self is read against every vessel in others. With more than one, put each ' +
+            "vessel's bearing in her own others[].bearing_deg, which replaces self's " +
+            'geo:rel_bearing_deg for that pair; for geo:windward, evaluate each pair on its own.',
+        ),
+      act: actSchema
+        .optional()
+        .describe('What she is doing or intending now, stated, never derived.'),
+      hist: histSchema
+        .optional()
+        .describe(
+          'What has already been true of self: whether she was the overtaking vessel. ' +
+            SELF_PER_PAIR,
+        ),
       detected: detectedMap.optional(),
       observed: observedNotes(
         "Self's own notes, of any other vessel or of nobody known. A note naming a vessel " +
@@ -253,10 +381,18 @@ function otherSchema() {
         "Her own notes: what she saw, heard or held. What self made out of her goes in self's " +
           '`observed`.',
       ),
-      kin: namespacedRecord('kin', 'Her absolute kinematic state.'),
-      geo: namespacedRecord('geo', 'Pairwise geometry about her (CPA, TCPA, risk_of_collision).'),
-      act: namespacedRecord('act', 'What she is doing or intending now.'),
-      hist: namespacedRecord('hist', 'What has already been true of her and latches.'),
+      kin: kinSchema.optional().describe('Her absolute kinematic state.'),
+      geo: otherGeoSchema
+        .optional()
+        .describe(
+          'Geometry about her. geo:rel_bearing_deg and geo:windward are measured from her own ' +
+            'frame, so geo:rel_bearing_deg is the bearing of self off her bow; the rest is the ' +
+            "pair's. In sight is said with `detected` and range with `range_nm`, not here.",
+        ),
+      act: actSchema.optional().describe('What she is doing or intending now.'),
+      hist: histSchema
+        .optional()
+        .describe('What has already been true of her: whether she was the overtaking vessel.'),
     })
     .strict();
 }
@@ -271,7 +407,9 @@ function circumstancesSchema() {
         .array(otherSchema())
         .optional()
         .describe('The other vessels, each as self knows her.'),
-      conditions: namespacedRecord('env', 'The water: narrow channel, traffic lane.'),
+      conditions: situationRecord(environment)
+        .optional()
+        .describe('The water: narrow channel, traffic lane.'),
     })
     .strict();
 }
@@ -330,24 +468,30 @@ export function createServer(): McpServer {
         '{count, relation, options}. relation is "none", "exactly_one" or "any_one_of". ' +
         PLURAL_ANSWER +
         ' optional_additions are lawful extras (relation any_subset_of) that do not ' +
-        'multiply the display set. An applied Rule 35 entry binds her to a sound signal, ' +
-        'which lawful_displays, being lights only, does not show. Every id carries its ' +
-        'paragraph cite, and cited_paragraphs holds the verbatim text of every cited paragraph. ' +
+        'multiply the displays. An applied Rule 35 entry binds her to a sound signal, ' +
+        'which lawful_displays (lights only) does not show. Every id carries its ' +
+        'paragraph cite, and cited_paragraphs holds the verbatim text of each. ' +
         'appraisal: what Part B requires of self on her own, then against each other ' +
         "vessel (kind of encounter, risk of collision, each vessel's role). restedOn says " +
         'whether that rests on her asserted fact, on what her signals indicated, or on ' +
         'nothing. When what she could be changes the answer, there is no evaluation but ' +
         "candidates, one evaluation each: self's role may differ between them, none is " +
         'preferred, and the correct report is all of them and what decides. indicated: per ' +
-        "other vessel, what self's observed notes say she could be. couldBe lists every " +
-        'candidate, with the entries behind it (by) and the means that bear it out; ' +
+        "other vessel, what self's observed notes say she could be. couldBe lists each " +
+        'candidate that fits, with the entries behind it (by) and the means that bear it out; ' +
         'means without visual, where lights were made out, says a light she must show self ' +
-        'was not made out. An empty couldBe is nothing known. decides, here and in ' +
-        'appraisal, lists paths into the circumstances to what would settle it, such as ' +
-        'others[0].fact.fact:propulsion or self.observed[1].of. inSight is false also when ' +
+        'was not made out. ' +
+        CANDIDATES_BRIEF +
+        ' ' +
+        LIGHTS_BRIEF +
+        ' decides, here and in appraisal, lists paths into the circumstances to what would ' +
+        'settle it, such as ' +
+        'others[0].fact.fact:propulsion. inSight is false also when ' +
         'nothing was said of detection. ' +
-        'appraisal and indicated are passed through from colregs-engine as returned, ' +
-        'without the cite resolution signals has. Compliance over time is not read yet. ' +
+        OVERTAKING_BRIEF +
+        ' ' +
+        "appraisal and indicated are colregs-engine's, as returned, without signals' cite " +
+        'resolution. Compliance over time is not read yet. ' +
         NOT_FOR_NAVIGATION,
       inputSchema: { circumstances: circumstancesSchema() },
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },

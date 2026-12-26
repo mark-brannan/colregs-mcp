@@ -354,6 +354,253 @@ describe('evaluate, observed notes', () => {
   });
 });
 
+// The evaluate description states each of these limits in words. One that
+// fails here because the engine grew past it is a description to rewrite.
+describe('evaluate, the limits its description states', () => {
+  const couldBe = async (note: Record<string, unknown>) => {
+    const { isError, body } = await call(client, 'evaluate', {
+      circumstances: {
+        self: { fact: MOTOR, observed: [{ of: 'A', ...note }] },
+        others: [{ id: 'A' }],
+      },
+    });
+    expect(isError).toBe(false);
+    return body.indicated[0].couldBe.map((c: { fact: Record<string, string>; by: string[] }) => [
+      c.fact['fact:propulsion'],
+      c.fact['fact:position'],
+      c.by,
+    ]);
+  };
+
+  it('one all-round light, colour unsaid, matches the red over green of 25(c)', async () => {
+    expect(await couldBe({ means: 'visual', lights: ['light:all_round'] })).toEqual([
+      ['propulsion:sail', 'position:underway', ['rule:25c']],
+    ]);
+  });
+
+  it('refuses a colour on a light rather than dropping it', async () => {
+    const res = await client.callTool({
+      name: 'evaluate',
+      arguments: {
+        circumstances: {
+          self: {
+            fact: MOTOR,
+            observed: [
+              { means: 'visual', of: 'A', lights: [{ light: 'light:all_round', color: 'white' }] },
+            ],
+          },
+          others: [{ id: 'A' }],
+        },
+      },
+    });
+    expect(res.isError).toBe(true);
+  });
+
+  it('one prolonged and two short returns only the sailing vessel of 35(c)', async () => {
+    const signal = [
+      { element: 'sound:prolonged_blast' },
+      { element: 'sound:short_blast', count: 2 },
+    ];
+    expect(await couldBe({ means: 'sound', signal })).toEqual([
+      ['propulsion:sail', 'position:underway', ['rule:35c']],
+    ]);
+  });
+
+  it('an anchored vessel is never a candidate, even on her own bell', async () => {
+    expect(await couldBe({ means: 'sound', signal: [{ element: 'sound:bell_rapid' }] })).toEqual(
+      [],
+    );
+  });
+
+  it('both sidelights at once match nothing', async () => {
+    expect(
+      await couldBe({ means: 'visual', lights: ['light:masthead', 'light:sidelights'] }),
+    ).toEqual([]);
+  });
+
+  it('a position in the shape the schema names reaches the engine, another shape does not', async () => {
+    const at = (position: Record<string, number>) =>
+      client.callTool({
+        name: 'evaluate',
+        arguments: {
+          circumstances: { self: { fact: SLOOP, kin: { 'kin:position': position } } },
+        },
+      });
+    expect((await at({ latitude: 48.5, longitude: -123.1 })).isError).toBeFalsy();
+    expect((await at({ lat: 48.5, lon: -123.1 })).isError).toBe(true);
+  });
+
+  it("self's one history is read against every other vessel", async () => {
+    const other = (id: string, bearing_deg: number, rel: number) => ({
+      id,
+      fact: MOTOR,
+      detected: { visual: true },
+      bearing_deg,
+      geo: { 'geo:rel_bearing_deg': rel, 'geo:risk_of_collision': true, 'geo:tcpa_s': 600 },
+      hist: { 'hist:was_overtaking': false },
+    });
+    // A ahead, self dead astern of her; B crossing from self's port bow.
+    const againstB = async (was: boolean) => {
+      const { isError, body } = await call(client, 'evaluate', {
+        circumstances: {
+          self: { fact: MOTOR, hist: { 'hist:was_overtaking': was } },
+          others: [other('A', 0, 180), other('B', 300, 60)],
+        },
+      });
+      expect(isError).toBe(false);
+      return body.appraisal.others[1].evaluation.roles.self.map((r: { role: string }) => r.role);
+    };
+    expect(await againstB(true)).toEqual(['role:give-way']);
+    expect(await againstB(false)).toEqual(['role:stand-on']);
+  });
+
+  const rolesOf = (o: {
+    evaluation: { roles: { self: { role: string; by: string }[] } };
+  }): string[] => o.evaluation.roles.self.map((r) => `${r.role} ${r.by}`);
+
+  it("self's own relative bearing is read against every vessel without one", async () => {
+    const other = (id: string, rel: number) => ({
+      id,
+      fact: MOTOR,
+      detected: { visual: true },
+      geo: { 'geo:rel_bearing_deg': rel, 'geo:risk_of_collision': true, 'geo:tcpa_s': 600 },
+      hist: { 'hist:was_overtaking': false },
+    });
+    const run = async (own: Record<string, unknown>, a: object, b: object) => {
+      const { isError, body } = await call(client, 'evaluate', {
+        circumstances: {
+          self: { fact: MOTOR, hist: { 'hist:was_overtaking': false }, ...own },
+          others: [
+            { ...other('A', 300), ...a },
+            { ...other('B', 60), ...b },
+          ],
+        },
+      });
+      expect(isError).toBe(false);
+      return body.appraisal.others.map(rolesOf);
+    };
+    const give = ['role:give-way rule:15a:keep_out_of_the_way'];
+    const stand = ['role:stand-on rule:15a:keep_out_of_the_way'];
+    const own = { geo: { 'geo:rel_bearing_deg': 60 } };
+    expect(await run(own, {}, {})).toEqual([give, give]);
+    expect(await run(own, { bearing_deg: 60 }, { bearing_deg: 300 })).toEqual([give, stand]);
+  });
+
+  it('no range or bearing is derived from a pair of positions', async () => {
+    const hist = { 'hist:was_overtaking': false };
+    const kin = (latitude: number) => ({
+      'kin:position': { latitude, longitude: -123 },
+      'kin:heading_deg': 0,
+    });
+    const run = async (bearing: { bearing_deg?: number }) => {
+      const { isError, body } = await call(client, 'evaluate', {
+        circumstances: {
+          self: { fact: SLOOP, hist, kin: kin(48) },
+          others: [
+            {
+              fact: MOTOR,
+              detected: { visual: true },
+              geo: { 'geo:risk_of_collision': true, 'geo:tcpa_s': 600 },
+              hist,
+              kin: kin(48.02),
+              ...bearing,
+            },
+          ],
+        },
+      });
+      expect(isError).toBe(false);
+      return rolesOf(body.appraisal.others[0]);
+    };
+    expect(await run({})).toEqual(['role:stand-on rule:18a_iv']);
+    expect(await run({ bearing_deg: 0 })).toEqual(['role:give-way rule:13a']);
+  });
+
+  it('crossing needs risk of collision stated, though 7(d)(i) reports it asserted', async () => {
+    const hist = { 'hist:was_overtaking': false };
+    const run = async (stated: { 'geo:risk_of_collision'?: boolean }) => {
+      const { isError, body } = await call(client, 'evaluate', {
+        circumstances: {
+          self: { fact: MOTOR, hist },
+          others: [
+            {
+              fact: MOTOR,
+              detected: { visual: true },
+              bearing_deg: 45,
+              geo: {
+                'geo:rel_bearing_deg': 300,
+                'geo:tcpa_s': 600,
+                'geo:cpa_m': 0,
+                'geo:bearing_change_deg_min': 0,
+                ...stated,
+              },
+              hist,
+            },
+          ],
+        },
+      });
+      expect(isError).toBe(false);
+      const [o] = body.appraisal.others;
+      expect(o.evaluation.risk_of_collision.asserted).toBe(true);
+      return rolesOf(o);
+    };
+    expect(await run({})).toEqual([]);
+    expect(await run({ 'geo:risk_of_collision': true })).toEqual([
+      'role:give-way rule:15a:keep_out_of_the_way',
+    ]);
+  });
+
+  // Self under sail, dead astern of a power-driven vessel and closing.
+  const astern = async (
+    was: { self?: boolean; other?: boolean },
+    tcpa?: number,
+    herBearing: number | null = 180,
+  ): Promise<string[]> => {
+    const hist = (b?: boolean) => (b === undefined ? {} : { hist: { 'hist:was_overtaking': b } });
+    const { isError, body } = await call(client, 'evaluate', {
+      circumstances: {
+        self: { fact: SLOOP, ...hist(was.self) },
+        others: [
+          {
+            fact: MOTOR,
+            detected: { visual: true },
+            bearing_deg: 0,
+            geo: {
+              ...(herBearing === null ? {} : { 'geo:rel_bearing_deg': herBearing }),
+              'geo:risk_of_collision': true,
+              ...(tcpa === undefined ? {} : { 'geo:tcpa_s': tcpa }),
+            },
+            ...hist(was.other),
+          },
+        ],
+      },
+    });
+    expect(isError).toBe(false);
+    return body.appraisal.others[0].evaluation.roles.self.map(
+      (r: { role: string; by: string }) => `${r.role} ${r.by}`,
+    );
+  };
+
+  it('overtaking is read from geometry once tcpa and both histories are given', async () => {
+    expect(await astern({ self: false, other: false }, 600)).toEqual(['role:give-way rule:13a']);
+  });
+
+  it('overtaking is hidden when her bearing of self is left out', async () => {
+    expect(await astern({ self: false, other: false }, 600, null)).toEqual([
+      'role:stand-on rule:18a_iv',
+    ]);
+  });
+
+  it('overtaking is read from history alone', async () => {
+    expect(await astern({ self: true })).toEqual(['role:give-way rule:13a']);
+  });
+
+  it('no role without the history, the wrong one when tcpa or her history is missing', async () => {
+    expect(await astern({})).toEqual([]);
+    expect(await astern({ self: false, other: false })).toEqual(['role:stand-on rule:18a_iv']);
+    expect(await astern({ self: false }, 600)).toEqual(['role:stand-on rule:18a_iv']);
+  });
+});
+
 describe('rule_text', () => {
   it('returns verbatim paragraph text with its source', async () => {
     const { isError, body } = await call(client, 'rule_text', { cite: '25(b)' });
@@ -489,6 +736,8 @@ describe('tool descriptions', () => {
     const ev = tools.find((t) => t.name === 'evaluate')!;
     expect(ev.description).toContain('has no equipment fact');
     expect(ev.description).toContain('every option is equally lawful');
+    // Claude Code cuts a longer description sent up front, limits and coverage with it.
+    expect(ev.description!.length).toBeLessThanOrEqual(4096);
     type Obj = {
       properties: Record<string, Obj>;
       items: Obj;
@@ -504,6 +753,32 @@ describe('tool descriptions', () => {
     const props = schema.definitions.FactRecord.properties;
     expect(Object.keys(props)).toContain('fact:length_m');
     expect(Object.keys(props)).not.toContain('fact:rule18_class');
+  });
+
+  it('names every situation key the engine reads, on the vessel that carries it', async () => {
+    const { tools } = await client.listTools();
+    const ev = tools.find((t) => t.name === 'evaluate')!;
+    type Node = { properties: Record<string, Node>; items: Node; allOf?: { $ref: string }[] };
+    const schema = ev.inputSchema as unknown as Node & { definitions: Record<string, Node> };
+    const keys = (n: Node): string[] => {
+      const ref = n.allOf?.[0].$ref.split('/').pop();
+      return Object.keys((ref ? schema.definitions[ref] : n).properties);
+    };
+    const { self, others, conditions } = schema.properties.circumstances.properties;
+    const { situation } = require('colregs/data/facts.json');
+    const named = (o: object) => Object.keys(o).filter((k) => k.includes(':'));
+    for (const v of [self.properties, others.items.properties]) {
+      expect(keys(v.hist)).toEqual(named(situation.history));
+      expect(keys(v.kin)).toEqual(named(situation.kinematics));
+      expect(keys(v.act)).toEqual(named(situation.acts));
+    }
+    expect(keys(self.properties.geo)).toEqual(named(situation.geometry.directional));
+    expect(keys(others.items.properties.geo)).toEqual(
+      [...named(situation.geometry.directional), ...named(situation.geometry.symmetric)].filter(
+        (k) => k !== 'geo:in_sight' && k !== 'geo:range_m',
+      ),
+    );
+    expect(keys(conditions)).toEqual(named(situation.environment));
   });
 
   it('emits the fact-record vocabulary once, not once per vessel', async () => {
