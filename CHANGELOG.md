@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.10](https://github.com/mark-brannan/colregs-mcp/compare/v0.0.9...v0.0.10) (2026-12-26)
+
+
+### Fixed
+
+* **deps:** take colregs and colregs-engine from main ([#96](https://github.com/mark-brannan/colregs-mcp/issues/96)) ([a0ad7ff](https://github.com/mark-brannan/colregs-mcp/commit/a0ad7ffcadd31f1b65c9de9af70e34dd693bc5d1))
+* **rule_text:** return every paragraph for a bare rule number ([#108](https://github.com/mark-brannan/colregs-mcp/issues/108)) ([a6622fe](https://github.com/mark-brannan/colregs-mcp/commit/a6622fed7d488e454017d8f8cd5884554f22771f))
+
 ## [0.0.9](https://github.com/mark-brannan/colregs-mcp/compare/v0.0.8...v0.0.9) (2026-12-20)
 
 
