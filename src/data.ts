@@ -144,18 +144,17 @@ export function paragraphKeys(cite: string): string[] {
     return Object.keys(rules.paragraphs).filter((k) => rules.paragraphs[k].rule === c);
   }
   if (c in rules.paragraphs) return [c];
-  const range = /^(.*)\((\w+)\)-\((\w+)\)$/.exec(c);
-  if (range) {
-    const [, head, from, to] = range;
-    const a = ROMAN.indexOf(from);
-    const b = ROMAN.indexOf(to);
-    if (a >= 0 && b >= a) {
-      return ROMAN.slice(a, b + 1)
-        .map((r) => `${head}(${r})`)
-        .filter((k) => k in rules.paragraphs);
-    }
-  }
-  return [];
+  return rangeMembers(c).filter((k) => k in rules.paragraphs);
+}
+
+/** Every path a range names, with text or without; [] when not a range. */
+export function rangeMembers(cite: string): string[] {
+  const range = /^(.*)\((\w+)\)-\((\w+)\)$/.exec(cite.trim());
+  if (!range) return [];
+  const [, head, from, to] = range;
+  const a = ROMAN.indexOf(from);
+  const b = ROMAN.indexOf(to);
+  return a >= 0 && b >= a ? ROMAN.slice(a, b + 1).map((r) => `${head}(${r})`) : [];
 }
 
 /** Verbatim text for every paragraph a set of cites denotes; a cite that

@@ -396,6 +396,20 @@ describe('rule_text', () => {
       rules.gaps.pop();
     }
   });
+  it('lists the recorded gaps a range covers, with or without any text', async () => {
+    const planted = { path: '24(a)(v)', reason: 'planted' };
+    rules.gaps.push(planted);
+    try {
+      const part = await call(client, 'rule_text', { cite: '24(a)(iv)-(v)' });
+      expect(part.body.gaps).toContainEqual({ cite: planted.path, reason: 'planted' });
+      planted.path = '25(ix)';
+      const none = await call(client, 'rule_text', { cite: '25(ix)-(x)' });
+      expect(none.isError).toBe(true);
+      expect(none.body.gaps).toEqual([{ cite: '25(ix)', reason: 'planted' }]);
+    } finally {
+      rules.gaps.pop();
+    }
+  });
   it("fails visibly on an unknown cite and names the rule's real cites", async () => {
     const { isError, body } = await call(client, 'rule_text', { cite: '25(z)' });
     expect(isError).toBe(true);
