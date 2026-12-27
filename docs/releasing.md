@@ -65,7 +65,7 @@ never `@latest`. Before merging it, run
 `claude plugin validate ./plugin --profile directory`, which fails on what the
 directory would refuse; the portal's own **Validate** checks more.
 
-The portal reads `main` the moment the release PR merges, before `publish.yml`
+The portal can read `main` as soon as the release PR merges, before `publish.yml`
 has put the new version on npm, so the new version's first scan can fail with a
 404 on the pinned `npx` package. Once `publish.yml` is green, open the plugin
 under **Submissions** and select **Check for new commits** to scan it again.

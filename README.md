@@ -24,8 +24,8 @@ claude mcp add colregs -- npx -y colregs-mcp
 ([#58](https://github.com/mark-brannan/colregs-mcp/issues/58)). Until it is,
 load the plugin into Claude Code from a clone, for one session:
 `claude --plugin-dir /absolute/path/to/colregs-mcp/plugin`. Run it from a
-folder outside the clone; inside it, `npx` finds the clone's own package and
-the server does not start.
+folder outside the clone, or `npx` runs the clone's own copy instead of the
+pinned package.
 
 **Any other MCP client:** command `npx`, arguments `-y colregs-mcp`, no
 environment.
