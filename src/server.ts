@@ -399,7 +399,9 @@ export function createServer(): McpServer {
       }
       // A whole rule asked for must not read as whole where the corpus is short.
       const n = cite.trim();
-      const gaps = /^\d+$/.test(n) ? rules.gaps.filter((g) => g.path.startsWith(`${n}(`)) : [];
+      const gaps = /^\d+$/.test(n)
+        ? rules.gaps.filter((g) => g.path === n || g.path.startsWith(`${n}(`))
+        : [];
       return json({
         colregs: { version: COLREGS_VERSION },
         source: { source: rules.source, source_url: rules.source_url, retrieved: rules.retrieved },
