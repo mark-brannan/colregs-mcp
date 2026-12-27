@@ -377,7 +377,8 @@ export function createServer(): McpServer {
         '"26(c)(i)", a bare rule number such as "25" for every paragraph of that rule, ' +
         'or a range such as "24(a)(ii)-(iv)". The text is the International text as ' +
         'transcribed from the USCG amalgamated Navigation Rules; the response names ' +
-        'the source and retrieval date. ' +
+        'the source and retrieval date. For a bare rule number, gaps lists the ' +
+        'sub-paragraphs of that rule with no text of their own, each with the reason. ' +
         NOT_FOR_NAVIGATION,
       inputSchema: {
         cite: z
@@ -396,9 +397,13 @@ export function createServer(): McpServer {
           ...(rule ? { known_cites_for_rule: paragraphKeys(rule) } : {}),
         });
       }
+      // A whole rule asked for must not read as whole where the corpus is short.
+      const n = cite.trim();
+      const gaps = /^\d+$/.test(n) ? rules.gaps.filter((g) => g.path.startsWith(`${n}(`)) : [];
       return json({
         colregs: { version: COLREGS_VERSION },
         source: { source: rules.source, source_url: rules.source_url, retrieved: rules.retrieved },
+        ...(gaps.length ? { gaps: gaps.map((g) => ({ cite: g.path, reason: g.reason })) } : {}),
         paragraphs: keys.map((k) => {
           const p = rules.paragraphs[k];
           return {
