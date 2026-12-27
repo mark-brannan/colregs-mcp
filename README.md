@@ -20,8 +20,12 @@ package only decides how the answer is written down.
 claude mcp add colregs -- npx -y colregs-mcp
 ```
 
-**Claude connector directory:** in Claude, open Settings → Connectors,
-search for `COLREGS` and click Connect. No configuration is needed.
+**Claude plugin directory:** not listed yet
+([#58](https://github.com/mark-brannan/colregs-mcp/issues/58)). Until it is,
+load the plugin into Claude Code from a clone, for one session:
+`claude --plugin-dir /absolute/path/to/colregs-mcp/plugin`. Run it from a
+folder outside the clone; inside it, `npx` finds the clone's own package and
+the server does not start.
 
 **Any other MCP client:** command `npx`, arguments `-y colregs-mcp`, no
 environment.
