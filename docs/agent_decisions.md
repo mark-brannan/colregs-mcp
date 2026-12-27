@@ -30,3 +30,6 @@ heading is the UTC stamp, so `agent_decisions.md#<stamp>` links one entry.
 
 ### 20261225t013709z
 - refresh job comments when it closes its obsolete PR, and leaves a fork's same-named branch alone Undo: revert the lines in refresh-upstream.yml ([#107](https://github.com/mark-brannan/colregs-mcp/pull/107))
+
+### 20261227t214612z
+- rule_text lists a bare rule number's recorded gaps as gaps: [{cite, reason}] rule_text includes gaps whose text the parent paragraph carries, e.g. 30(d)(i) Undo: rename the field ([#115](https://github.com/mark-brannan/colregs-mcp/pull/115))
