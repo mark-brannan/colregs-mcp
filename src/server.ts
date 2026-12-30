@@ -12,6 +12,7 @@ import {
   facts as factsData,
   lights,
   paragraphKeys,
+  rangeMembers,
   rules,
   sounds,
 } from './data.js';
@@ -377,7 +378,8 @@ export function createServer(): McpServer {
         '"26(c)(i)", a bare rule number such as "25" for every paragraph of that rule, ' +
         'or a range such as "24(a)(ii)-(iv)". The text is the International text as ' +
         'transcribed from the USCG amalgamated Navigation Rules; the response names ' +
-        'the source and retrieval date. ' +
+        'the source and retrieval date. For a bare rule number or a range, gaps lists ' +
+        'what it covers that has no text of its own, each with the reason. ' +
         NOT_FOR_NAVIGATION,
       inputSchema: {
         cite: z
@@ -388,17 +390,29 @@ export function createServer(): McpServer {
     },
     ({ cite }) => {
       const keys = paragraphKeys(cite);
+      // A rule or range asked for must not read as whole where the corpus is short.
+      const n = cite.trim();
+      const members = new Set(rangeMembers(n));
+      const bare = /^\d+$/.test(n);
+      const short = rules.gaps
+        .filter(
+          (g) => members.has(g.path) || (bare && (g.path === n || g.path.startsWith(`${n}(`))),
+        )
+        .map((g) => ({ cite: g.path, reason: g.reason }));
+      const gaps = short.length ? { gaps: short } : {};
       if (keys.length === 0) {
         const rule = /^(\d+)/.exec(cite.trim())?.[1];
         const gap = rules.gaps.find((g) => g.path === cite.trim());
         return failure(`no paragraph for cite '${cite}'`, {
           ...(gap ? { gap: gap.reason } : {}),
+          ...gaps,
           ...(rule ? { known_cites_for_rule: paragraphKeys(rule) } : {}),
         });
       }
       return json({
         colregs: { version: COLREGS_VERSION },
         source: { source: rules.source, source_url: rules.source_url, retrieved: rules.retrieved },
+        ...gaps,
         paragraphs: keys.map((k) => {
           const p = rules.paragraphs[k];
           return {
