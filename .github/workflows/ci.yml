@@ -103,8 +103,15 @@ jobs:
       pull-requests: read
     uses: mark-brannan/.github/.github/workflows/pr-title.yml@main
 
+  # The release notes are read by whoever takes the package, so a feat, fix or
+  # perf says in its description what changes for them, or `none`.
+  changelog-line:
+    permissions:
+      pull-requests: read
+    uses: mark-brannan/.github/.github/workflows/changelog-line.yml@main
+
   ci-gate:
-    needs: [test, format, bundle, nonempty, pr-title]
+    needs: [test, format, bundle, nonempty, pr-title, changelog-line]
     if: always()
     # It reads nothing and writes nothing; the results go in as an input.
     permissions: {}
