@@ -64,8 +64,8 @@ four readings of it.
   verdict per vessel per obligation that attached: kept, breached or
   pending.
 
-An optional `parts` beside `circumstances` names the readings to return, such
-as `["signals"]`; the answer then lists the ones left out in `omitted`.
+An optional `parts` beside `circumstances` names which of `appraisal`, `signals`
+and `indicated` to return; the answer then lists the ones left out in `omitted`.
 
 Every id travels with its paragraph cite, and `cited_paragraphs` holds the
 verbatim text of every paragraph the response cites. The input vocabulary
