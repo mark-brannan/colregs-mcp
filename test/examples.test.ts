@@ -5,6 +5,7 @@
 import { createRequire } from 'node:module';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { rules } from '../src/data.js';
 import { FISHING_AGROUND, MOTOR, SLOOP, TRAWLER_ANCHORED, call, connect } from './helpers.js';
 
 const require = createRequire(import.meta.url);
@@ -379,6 +380,35 @@ describe('rule_text', () => {
       '24(a)(iii)',
       '24(a)(iv)',
     ]);
+  });
+  it('lists the recorded gaps of a bare rule number', async () => {
+    // Planted, so the test holds when colregs fills or adds real gaps.
+    rules.gaps.push({ path: '25(z)', reason: 'planted' });
+    try {
+      const whole = await call(client, 'rule_text', { cite: '25' });
+      expect(whole.body.gaps).toContainEqual({ cite: '25(z)', reason: 'planted' });
+      // Only the rule asked for, and nothing on a single paragraph.
+      const other = await call(client, 'rule_text', { cite: '2' });
+      expect(other.body.gaps ?? []).not.toContainEqual({ cite: '25(z)', reason: 'planted' });
+      const one = await call(client, 'rule_text', { cite: '25(b)' });
+      expect(one.body.gaps).toBeUndefined();
+    } finally {
+      rules.gaps.pop();
+    }
+  });
+  it('lists the recorded gaps a range covers, with or without any text', async () => {
+    const planted = { path: '24(a)(v)', reason: 'planted' };
+    rules.gaps.push(planted);
+    try {
+      const part = await call(client, 'rule_text', { cite: '24(a)(iv)-(v)' });
+      expect(part.body.gaps).toContainEqual({ cite: planted.path, reason: 'planted' });
+      planted.path = '25(ix)';
+      const none = await call(client, 'rule_text', { cite: '25(ix)-(x)' });
+      expect(none.isError).toBe(true);
+      expect(none.body.gaps).toEqual([{ cite: '25(ix)', reason: 'planted' }]);
+    } finally {
+      rules.gaps.pop();
+    }
   });
   it("fails visibly on an unknown cite and names the rule's real cites", async () => {
     const { isError, body } = await call(client, 'rule_text', { cite: '25(z)' });
