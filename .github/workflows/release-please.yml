@@ -20,6 +20,11 @@ permissions:
 jobs:
   release:
     uses: mark-brannan/.github/.github/workflows/release-please.yml@main
+    with:
+      notes: true
+      upstreams: >-
+        {"colregs": {"repo": "mark-brannan/colregs", "ships": "^data/"},
+         "colregs-engine": {"repo": "mark-brannan/colregs-engine", "ships": "^src/(?!generated/)"}}
     secrets:
       RELEASE_PLEASE_APP_CLIENT_ID: ${{ secrets.RELEASE_PLEASE_APP_CLIENT_ID }}
       RELEASE_PLEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_PLEASE_APP_PRIVATE_KEY }}
