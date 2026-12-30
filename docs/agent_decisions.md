@@ -33,3 +33,6 @@ heading is the UTC stamp, so `agent_decisions.md#<stamp>` links one entry.
 
 ### 20261227t214612z
 - rule_text lists a bare rule number's recorded gaps as gaps: [{cite, reason}] rule_text includes gaps whose text the parent paragraph carries, e.g. 30(d)(i) Undo: rename the field ([#115](https://github.com/mark-brannan/colregs-mcp/pull/115))
+
+### 20261230t060057z
+- evaluate's setting is parts, choosing whole readings by the answer's own names; what is left out is listed in omitted Undo: rename it or drop omitted; revert the PR ([#119](https://github.com/mark-brannan/colregs-mcp/pull/119))
