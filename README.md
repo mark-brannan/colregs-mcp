@@ -36,11 +36,11 @@ then command `node`, argument `/absolute/path/to/colregs-mcp/dist/cli.js`.
 
 ## Tools
 
-| tool        | input           | returns                                                           |
-| ----------- | --------------- | ----------------------------------------------------------------- |
-| `evaluate`  | `circumstances` | one evaluation: `appraisal`, `signals`, `indicated`, `compliance` |
-| `rule_text` | `cite`          | the verbatim text of a COLREGS paragraph                          |
-| `light`     | `id`            | one light's definition: colour, character, arc, placement         |
+| tool        | input                    | returns                                                           |
+| ----------- | ------------------------ | ----------------------------------------------------------------- |
+| `evaluate`  | `circumstances`, `parts` | one evaluation: `appraisal`, `signals`, `indicated`, `compliance` |
+| `rule_text` | `cite`                   | the verbatim text of a COLREGS paragraph                          |
+| `light`     | `id`                     | one light's definition: colour, character, arc, placement         |
 
 ### evaluate
 
@@ -63,6 +63,9 @@ four readings of it.
 - **`compliance`**: over a track of circumstances sampled through time, one
   verdict per vessel per obligation that attached: kept, breached or
   pending.
+
+An optional `parts` beside `circumstances` names the readings to return, such
+as `["signals"]`; the answer then lists the ones left out in `omitted`.
 
 Every id travels with its paragraph cite, and `cited_paragraphs` holds the
 verbatim text of every paragraph the response cites. The input vocabulary

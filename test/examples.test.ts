@@ -224,6 +224,41 @@ describe('evaluate, appraisal and indicated', () => {
   });
 });
 
+describe('evaluate, parts', () => {
+  const circumstances = {
+    self: { fact: SLOOP },
+    others: [{ detected: { visual: true }, bearing_deg: 45, fact: MOTOR }],
+  };
+  const READINGS = ['appraisal', 'signals', 'indicated'];
+
+  it.each([[['signals']], [['appraisal']], [['indicated', 'signals']]])(
+    'returns only %j, unchanged, and names what it left out',
+    async (parts) => {
+      const { body: all } = await call(client, 'evaluate', { circumstances });
+      const { isError, body } = await call(client, 'evaluate', { circumstances, parts });
+      expect(isError).toBe(false);
+      const { omitted, ...rest } = body;
+      expect(omitted).toEqual(READINGS.filter((r) => !parts.includes(r)));
+      const expected = { ...all };
+      for (const r of omitted) delete expected[r];
+      expect(rest).toEqual(expected);
+    },
+  );
+
+  it('omits nothing, and says so by silence, when every reading is asked for', async () => {
+    const { body: all } = await call(client, 'evaluate', { circumstances });
+    const { body } = await call(client, 'evaluate', { circumstances, parts: READINGS });
+    expect(READINGS.every((r) => r in all)).toBe(true);
+    expect(body).toEqual(all);
+    expect(body).not.toHaveProperty('omitted');
+  });
+
+  it.each([[['lights']], [[]]])('refuses %j rather than answering with nothing', async (parts) => {
+    const res = await client.callTool({ name: 'evaluate', arguments: { circumstances, parts } });
+    expect(res.isError).toBe(true);
+  });
+});
+
 describe('evaluate, signals in restricted visibility', () => {
   it("names self's Rule 35 sound signal in applied, with its text, and not as a light", async () => {
     const { isError, body } = await call(client, 'evaluate', {
