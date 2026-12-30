@@ -289,6 +289,9 @@ const partsSchema = z
       '["signals"] alone only when the question is what lights self may show.',
   );
 
+const OMITTED_NOTE =
+  'Evaluated but not returned, and may hold duties for self. Call again without parts to see them.';
+
 // First field of every response, success or error. Descriptions are read once
 // at connect time; the response is what a model has in front of it when it answers.
 export const RESPONSE_WARNING =
@@ -379,7 +382,7 @@ export function createServer(): McpServer {
         for (const p of omitted) delete readings[p];
         return {
           colregs: { version: COLREGS_VERSION, source: 'resolved' },
-          ...(omitted.length > 0 ? { omitted } : {}),
+          ...(omitted.length > 0 ? { omitted: { readings: omitted, note: OMITTED_NOTE } } : {}),
           circumstances: c,
           ...readings,
         };

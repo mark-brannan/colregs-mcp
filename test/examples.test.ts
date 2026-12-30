@@ -238,9 +238,10 @@ describe('evaluate, parts', () => {
       const { isError, body } = await call(client, 'evaluate', { circumstances, parts });
       expect(isError).toBe(false);
       const { omitted, ...rest } = body;
-      expect(omitted).toEqual(READINGS.filter((r) => !parts.includes(r)));
+      expect(omitted.readings).toEqual(READINGS.filter((r) => !parts.includes(r)));
+      expect(omitted.note).toContain('may hold duties');
       const expected = { ...all };
-      for (const r of omitted) delete expected[r];
+      for (const r of omitted.readings) delete expected[r];
       expect(rest).toEqual(expected);
     },
   );
