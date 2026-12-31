@@ -2,6 +2,9 @@ name: CI
 
 on:
   pull_request:
+  # Only for the coverage report the pull requests' total is compared against.
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -16,13 +19,20 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
+      - run: npm run coverage
+      # On main too: main's report at a PR's merge base is what the total's delta is measured against.
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: coverage
+          path: coverage/cobertura-coverage.xml
+          retention-days: 90
       - run: npm run build
       - run: npm run check:package
 
   # Formatting gate: .prettierrc over the tree. On failure the annotation names
   # the fix, since the check's own output is the diff, not the command.
   format:
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -49,6 +59,7 @@ jobs:
   # speaks to the unpacked copy the way a client does. Same reasoning as
   # test/cli.integration.test.ts, one layer further out.
   bundle:
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -94,18 +105,34 @@ jobs:
   # the merge base (a stray commit reverted it) merges cleanly and lands
   # nothing. Listed in ci-gate's needs, so it needs no ruleset entry.
   nonempty:
+    if: github.event_name != 'push'
     uses: mark-brannan/.github/.github/workflows/nonempty-diff.yml@main
 
   # The squash title is the commit release-please reads, so it carries a
   # type: `fix(area): ...`, not `area: ...`.
   pr-title:
+    if: github.event_name != 'push'
     permissions:
       pull-requests: read
     uses: mark-brannan/.github/.github/workflows/pr-title.yml@main
 
+  # Of the lines a pull request changes, the share the tests hit; the total's
+  # move against main's report at the merge base. A measurement, not a gate,
+  # so it stays out of ci-gate's needs.
+  coverage:
+    needs: test
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    uses: mark-brannan/.github/.github/workflows/coverage.yml@main
+    with:
+      report: cobertura-coverage.xml
+
   ci-gate:
     needs: [test, format, bundle, nonempty, pr-title]
-    if: always()
+    if: ${{ always() && github.event_name != 'push' }}
     # It reads nothing and writes nothing; the results go in as an input.
     permissions: {}
     uses: mark-brannan/.github/.github/workflows/ci-gate.yml@main
