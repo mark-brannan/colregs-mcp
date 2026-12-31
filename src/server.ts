@@ -277,6 +277,22 @@ function circumstancesSchema() {
     .strict();
 }
 
+// The readings a caller may ask `evaluate` for, named as the response names them.
+const PARTS = ['appraisal', 'signals', 'indicated'] as const;
+
+const partsSchema = z
+  .array(z.enum(PARTS))
+  .min(1)
+  .optional()
+  .describe(
+    'The readings to return. Leave it out for all three. Any left out of the answer are ' +
+      'named in its `omitted`: they were evaluated and may hold duties. Ask for ' +
+      '["signals"] alone only when the question is what lights self may show.',
+  );
+
+const OMITTED_NOTE =
+  'Evaluated but not returned, and may hold duties for self. Call again without parts to see them.';
+
 // First field of every response, success or error. Descriptions are read once
 // at connect time; the response is what a model has in front of it when it answers.
 export const RESPONSE_WARNING =
@@ -350,20 +366,26 @@ export function createServer(): McpServer {
         'appraisal and indicated are passed through from colregs-engine as returned, ' +
         'without the cite resolution signals has. Compliance over time is not read yet. ' +
         NOT_FOR_NAVIGATION,
-      inputSchema: { circumstances: circumstancesSchema() },
+      inputSchema: { circumstances: circumstancesSchema(), parts: partsSchema },
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
     },
-    ({ circumstances }) =>
+    ({ circumstances, parts }) =>
       withEngine(() => {
         const c = circumstances as Circumstances;
         const ev = evaluate(c);
         const signals = ev.signals;
-        return {
-          colregs: { version: COLREGS_VERSION, source: 'resolved' },
-          circumstances: c,
+        const readings = {
           appraisal: ev.appraisal,
           signals: signals && shapeEvaluation(c.self?.fact as FactRecord, signals),
           indicated: ev.indicated,
+        };
+        const omitted = PARTS.filter((p) => parts && !parts.includes(p));
+        for (const p of omitted) delete readings[p];
+        return {
+          colregs: { version: COLREGS_VERSION, source: 'resolved' },
+          ...(omitted.length > 0 ? { omitted: { readings: omitted, note: OMITTED_NOTE } } : {}),
+          circumstances: c,
+          ...readings,
         };
       }),
   );
