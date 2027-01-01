@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.0.10](https://github.com/mark-brannan/colregs-mcp/compare/v0.0.9...v0.0.10) (2027-01-01)
+
+
+### Added
+
+* **rule_text:** list recorded text gaps for a bare rule number ([#115](https://github.com/mark-brannan/colregs-mcp/issues/115)) ([ebc7681](https://github.com/mark-brannan/colregs-mcp/commit/ebc7681dd0aaa39fe2e62925f6434123214232c0))
+
+
+### Fixed
+
+* **deps:** take colregs and colregs-engine from main ([#111](https://github.com/mark-brannan/colregs-mcp/issues/111)) ([62042f4](https://github.com/mark-brannan/colregs-mcp/commit/62042f441d983ed2fc02fe1fe6dc4a8dd9fc9539))
+* **deps:** take colregs and colregs-engine from main ([#112](https://github.com/mark-brannan/colregs-mcp/issues/112)) ([3d6d713](https://github.com/mark-brannan/colregs-mcp/commit/3d6d713756cf2fc817b03fe9d87261e6c32d5908))
+* **deps:** take colregs and colregs-engine from main ([#113](https://github.com/mark-brannan/colregs-mcp/issues/113)) ([bbf57cd](https://github.com/mark-brannan/colregs-mcp/commit/bbf57cd41070d5e8d3a771591397bb5bfa087dc3))
+* **deps:** take colregs and colregs-engine from main ([#114](https://github.com/mark-brannan/colregs-mcp/issues/114)) ([866b4a0](https://github.com/mark-brannan/colregs-mcp/commit/866b4a0ca51e501fbe160574bc4ce2b46b025416))
+* **deps:** take colregs and colregs-engine from main ([#117](https://github.com/mark-brannan/colregs-mcp/issues/117)) ([2fdec06](https://github.com/mark-brannan/colregs-mcp/commit/2fdec0663e94a96b5af784b4fd374634d3a693f9))
+* **deps:** take colregs and colregs-engine from main ([#118](https://github.com/mark-brannan/colregs-mcp/issues/118)) ([9e920a5](https://github.com/mark-brannan/colregs-mcp/commit/9e920a5b6f802b98b577a53088d4b2cdc36121d4))
+* **deps:** take colregs and colregs-engine from main ([#121](https://github.com/mark-brannan/colregs-mcp/issues/121)) ([0f346fd](https://github.com/mark-brannan/colregs-mcp/commit/0f346fdb4da38ada78e1c323fc7ddd2226ae290c))
+* **deps:** take colregs and colregs-engine from main ([#123](https://github.com/mark-brannan/colregs-mcp/issues/123)) ([c14b959](https://github.com/mark-brannan/colregs-mcp/commit/c14b95920ec1bd5307d234d7f0ba983338a961f9))
+* **deps:** take colregs and colregs-engine from main ([#125](https://github.com/mark-brannan/colregs-mcp/issues/125)) ([ad8ff1e](https://github.com/mark-brannan/colregs-mcp/commit/ad8ff1e7815e7e40edf8bd5e325e4845606ed680))
+* **deps:** take colregs and colregs-engine from main ([#96](https://github.com/mark-brannan/colregs-mcp/issues/96)) ([a0ad7ff](https://github.com/mark-brannan/colregs-mcp/commit/a0ad7ffcadd31f1b65c9de9af70e34dd693bc5d1))
+* **rule_text:** return every paragraph for a bare rule number ([#108](https://github.com/mark-brannan/colregs-mcp/issues/108)) ([a6622fe](https://github.com/mark-brannan/colregs-mcp/commit/a6622fed7d488e454017d8f8cd5884554f22771f))
+
 ## [0.0.9](https://github.com/mark-brannan/colregs-mcp/compare/v0.0.8...v0.0.9) (2026-12-20)
 
 
